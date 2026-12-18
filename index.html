@@ -2,7 +2,7 @@
 <html lang="th" class="dark">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Blurting Notebook (Dark)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -12,7 +12,7 @@
   <style>
     body { font-family: 'Sarabun', sans-serif; background-color: #000000; color: #f4f4f5; }
     .active-ch { background-color: #27272a; font-weight: 700; color: #ffffff; border-left: 3px solid #60a5fa; }
-    .note-render { outline: none; }
+    .note-render { outline: none; -webkit-user-select: text; user-select: text; }
     .note-render.editing-active { border-color: #3b82f6 !important; box-shadow: 0 0 0 1px rgba(59,130,246,0.4); }
     .note-render h1, .note-render h2, .note-render h3, .note-render h4 { font-weight: 700; color: #ffffff; margin-top: 1.3em; margin-bottom: 0.5em; line-height: 1.4; }
     .note-render h1 { font-size: 1.45em; } .note-render h2 { font-size: 1.28em; } .note-render h3 { font-size: 1.15em; } .note-render h4 { font-size: 1.05em; color: #e4e4e7; }
@@ -42,6 +42,12 @@
     .learn-input:focus { border-color: #a8b1ff; outline: none; }
 
     .quiz-card-drop.drag-over { border-color: #60a5fa !important; background-color: #0f172a !important; box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.5); }
+
+    /* Drawing Canvas Overlay for iPad / Apple Pencil */
+    #note-wrapper { position: relative; }
+    #draw-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 15; pointer-events: none; border-radius: 0.75rem; }
+    #draw-canvas.drawing-enabled { pointer-events: auto; touch-action: none; cursor: crosshair; }
+    .draw-tool-active { background-color: #2563eb !important; color: #ffffff !important; border-color: #60a5fa !important; }
   </style>
 </head>
 <body class="h-screen flex flex-col overflow-hidden bg-black text-zinc-100">
@@ -109,6 +115,13 @@
             <button onclick="removeHighlight()" class="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700">ล้าง</button>
             <span class="text-zinc-700 mx-0.5">|</span>
             <button onclick="triggerImageInsert(null)" class="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-600">🖼️ รูปภาพ</button>
+            <span class="text-zinc-700 mx-0.5">|</span>
+            <!-- Apple Pencil Drawing Tools -->
+            <button id="btn-draw-pen" onclick="setDrawTool('pen')" class="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700" title="ปากกา Apple Pencil">🖊️ ปากกา</button>
+            <button id="btn-draw-hl" onclick="setDrawTool('highlighter')" class="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700" title="ปากกาไฮไลท์">🖍️ ไฮไลท์</button>
+            <button id="btn-draw-eraser" onclick="setDrawTool('eraser')" class="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700" title="ยางลบ">🧽 ยางลบ</button>
+            <input type="color" id="draw-color-picker" value="#facc15" onchange="updateDrawColor(this.value)" class="w-6 h-6 rounded bg-transparent border border-zinc-700 cursor-pointer" title="เลือกสีปากกา">
+            <button id="btn-draw-clear" onclick="clearDrawing()" class="hidden px-2 py-1 rounded bg-red-950/70 hover:bg-red-900 text-red-300 border border-red-800" title="ล้างลายเส้นทั้งหมด">ล้างเส้น</button>
           </div>
           <div class="flex gap-1.5">
             <button onclick="toggleRawMarkdown()" class="px-2.5 py-1 text-xs bg-zinc-900 hover:bg-zinc-800 text-zinc-400 border border-zinc-700 rounded-md transition">&lt;/&gt; Markdown</button>
@@ -124,8 +137,11 @@
 
           <!-- MODE 1: NOTE -->
           <div id="mode-note" class="space-y-3">
-            <p class="text-[11px] text-zinc-500">💡 กด <strong>✏️ แก้ไข</strong> เพื่อพิมพ์แก้บนตัวอักษรสวยๆ ได้เลย • คลิกขวาเพื่อไฮไลท์หรือแทรกรูปตรงนั้น</p>
-            <div id="note-view" contenteditable="false" class="bg-black border border-zinc-800/80 rounded-xl p-5 sm:p-8 min-h-[60vh] note-render relative" style="font-size: 100%;"></div>
+            <p class="text-[11px] text-zinc-500">💡 บน iPad: คลุมข้อความเพื่อเปิดแถบไฮไลท์อัตโนมัติ • กด <strong>🖊️ ปากกา / 🖍️ ไฮไลท์</strong> เพื่อใช้ Apple Pencil วาดจดทับสมุดได้เลย (กดซ้ำเพื่อปิดโหมดวาด)</p>
+            <div id="note-wrapper">
+              <div id="note-view" contenteditable="false" class="bg-black border border-zinc-800/80 rounded-xl p-5 sm:p-8 min-h-[60vh] note-render relative" style="font-size: 100%;"></div>
+              <canvas id="draw-canvas"></canvas>
+            </div>
             <textarea id="note-editor" class="hidden w-full bg-zinc-950 border border-zinc-700 rounded-xl p-5 sm:p-8 min-h-[65vh] outline-none focus:border-blue-500 text-zinc-100 leading-relaxed font-mono text-sm" placeholder="วาง Markdown หรือ LaTeX ดิบที่นี่..."></textarea>
           </div>
 
@@ -134,7 +150,7 @@
             <div class="bg-[#0a092d] border border-[#2e3856] rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h3 class="text-base font-bold text-white">🎯 โหมดทบทวนทีละข้อ (Learn Mode)</h3>
-                <p id="learn-saved-info" class="text-xs text-slate-400">พิมพ์คำตอบแล้วกด Enter • ไม่พิมพ์แล้วกด Enter = ข้าม • ลากไฟล์รูปมาวางทับการ์ดด้านล่างได้ทันที</p>
+                <p id="learn-saved-info" class="text-xs text-slate-400">ค่าเริ่มต้นภาษาอังกฤษ (EN) • สลับ EN/TH ได้ทันทีขณะทบทวน • ลากไฟล์รูปมาวางทับการ์ดได้</p>
               </div>
               <div class="flex flex-wrap gap-2 shrink-0">
                 <button id="btn-resume-learn" onclick="openLearnMode('resume')" class="hidden px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl shadow transition text-sm">▶️ เล่นต่อ</button>
@@ -143,20 +159,48 @@
               </div>
             </div>
 
+            <!-- Add New Quiz (Dual Language Side-by-Side) -->
             <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-4 sm:p-5 space-y-3">
-              <h3 class="text-sm font-bold text-white">➕ เพิ่มโจทย์ฝึกทบทวนใหม่ (ใส่ [คำตอบ] และใช้ /*/ คั่นระหว่างการ์ด)</h3>
-              <textarea id="new-quiz-input" rows="3" class="w-full p-3 text-sm bg-black border border-zinc-700 rounded-lg outline-none focus:border-blue-500 text-white"
-                placeholder="พิมพ์โจทย์ได้ทีละหลายข้อ โดยใช้ /*/ คั่นระหว่างข้อ..."></textarea>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-sm font-bold text-white">➕ เพิ่มโจทย์ฝึกทบทวนใหม่ (ใส่ [คำตอบ] และใช้ /*/ คั่นระหว่างข้อ)</h3>
+                <span class="text-[11px] text-zinc-400">ใส่คู่กัน 2 ภาษาได้เลย ข้อที่ 1 ของ EN จะคู่กับข้อที่ 1 ของ TH</span>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div class="space-y-1">
+                  <label class="text-xs font-bold text-blue-300">🇬🇧 เวอร์ชั่นภาษาอังกฤษ (EN - Default)</label>
+                  <textarea id="new-quiz-input-en" rows="3" class="w-full p-3 text-sm bg-black border border-blue-900/70 rounded-lg outline-none focus:border-blue-500 text-white"
+                    placeholder="English prompt with [answer] ... /*/ next question ..."></textarea>
+                </div>
+                <div class="space-y-1">
+                  <label class="text-xs font-bold text-emerald-300">🇹🇭 เวอร์ชั่นภาษาไทย (TH)</label>
+                  <textarea id="new-quiz-input-th" rows="3" class="w-full p-3 text-sm bg-black border border-emerald-900/70 rounded-lg outline-none focus:border-emerald-500 text-white"
+                    placeholder="โจทย์ภาษาไทยพร้อม [คำตอบ] ... /*/ ข้อถัดไป ..."></textarea>
+                </div>
+              </div>
               <div class="flex justify-end">
                 <button onclick="addQuiz()" class="px-4 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium rounded-lg transition">เพิ่มลงแบบฝึกหัด</button>
               </div>
             </div>
 
-            <div class="flex items-center justify-between">
-              <h3 class="text-sm font-bold text-zinc-300">แบบฝึกหัดทั้งหมดของบทนี้ (ลากรูปภาพมาวางบนการ์ดได้!)</h3>
-              <div class="flex gap-2">
-                <button onclick="checkAllQuiz()" class="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white text-xs rounded-lg font-medium transition">✅ ตรวจทั้งหมด</button>
-                <button onclick="resetQuizInputs()" class="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs rounded-lg font-medium transition">🔄 ล้างคำตอบ</button>
+            <!-- Bulk Actions & Filters -->
+            <div class="bg-zinc-950/70 border border-zinc-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 flex-wrap text-xs">
+                <label class="flex items-center gap-1.5 cursor-pointer text-zinc-300 font-medium px-2 py-1 rounded bg-zinc-900 border border-zinc-700">
+                  <input type="checkbox" id="chk-select-all" onchange="toggleSelectAllQuizzes(this.checked)" class="accent-blue-500">
+                  <span>เลือกทั้งหมด</span>
+                </label>
+                <span id="selected-count-label" class="text-zinc-400">เลือกแล้ว 0 ข้อ</span>
+                <button onclick="bulkHideSelected(true)" class="px-2.5 py-1 bg-amber-900/60 hover:bg-amber-800 text-amber-200 border border-amber-700/60 rounded-lg transition">🙈 ซ่อนที่เลือก</button>
+                <button onclick="bulkHideSelected(false)" class="px-2.5 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 rounded-lg transition">👁️ แสดงที่เลือก</button>
+                <button onclick="bulkDeleteSelected()" class="px-2.5 py-1 bg-red-900/60 hover:bg-red-800 text-red-200 border border-red-700/60 rounded-lg transition">🗑️ ลบที่เลือก</button>
+              </div>
+              <div class="flex items-center gap-2 text-xs">
+                <label class="flex items-center gap-1.5 cursor-pointer text-zinc-300">
+                  <input type="checkbox" id="chk-show-hidden" onchange="renderQuizzes(getActive())" class="accent-blue-500">
+                  <span>แสดงการ์ดที่ซ่อน (<span id="hidden-count">0</span>)</span>
+                </label>
+                <button onclick="checkAllQuiz()" class="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white rounded-lg font-medium transition">✅ ตรวจทั้งหมด</button>
+                <button onclick="resetQuizInputs()" class="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg font-medium transition">🔄 ล้างคำตอบ</button>
               </div>
             </div>
 
@@ -168,17 +212,17 @@
     </main>
   </div>
 
-  <!-- Right-Click Context Menu -->
-  <div id="context-menu" class="hidden fixed z-50 bg-zinc-900 border border-zinc-600 rounded-lg shadow-2xl p-1.5 text-xs flex items-center gap-1">
+  <!-- Floating Highlight Menu (for iPad Touch Selection & Mouse) -->
+  <div id="context-menu" class="hidden fixed z-50 bg-zinc-900 border border-zinc-600 rounded-xl shadow-2xl p-1.5 text-xs flex items-center gap-1">
     <div id="ctx-highlight-group" class="flex items-center gap-1">
-      <button onclick="applyHighlight('hl-yellow'); hideContextMenu()" class="px-2 py-1 rounded bg-yellow-900/80 hover:bg-yellow-700 text-yellow-200">เหลือง</button>
-      <button onclick="applyHighlight('hl-green'); hideContextMenu()" class="px-2 py-1 rounded bg-green-900/80 hover:bg-green-700 text-green-200">เขียว</button>
-      <button onclick="applyHighlight('hl-blue'); hideContextMenu()" class="px-2 py-1 rounded bg-blue-900/80 hover:bg-blue-700 text-blue-200">ฟ้า</button>
-      <button onclick="applyHighlight('hl-pink'); hideContextMenu()" class="px-2 py-1 rounded bg-pink-900/80 hover:bg-pink-700 text-pink-200">ชมพู</button>
-      <button onclick="removeHighlight(); hideContextMenu()" class="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300">ล้าง</button>
+      <button onmousedown="event.preventDefault()" onclick="applyHighlight('hl-yellow'); hideContextMenu()" class="px-2.5 py-1.5 rounded-lg bg-yellow-900/90 hover:bg-yellow-700 text-yellow-200 font-medium">เหลือง</button>
+      <button onmousedown="event.preventDefault()" onclick="applyHighlight('hl-green'); hideContextMenu()" class="px-2.5 py-1.5 rounded-lg bg-green-900/90 hover:bg-green-700 text-green-200 font-medium">เขียว</button>
+      <button onmousedown="event.preventDefault()" onclick="applyHighlight('hl-blue'); hideContextMenu()" class="px-2.5 py-1.5 rounded-lg bg-blue-900/90 hover:bg-blue-700 text-blue-200 font-medium">ฟ้า</button>
+      <button onmousedown="event.preventDefault()" onclick="applyHighlight('hl-pink'); hideContextMenu()" class="px-2.5 py-1.5 rounded-lg bg-pink-900/90 hover:bg-pink-700 text-pink-200 font-medium">ชมพู</button>
+      <button onmousedown="event.preventDefault()" onclick="removeHighlight(); hideContextMenu()" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300">ล้าง</button>
     </div>
     <div id="ctx-image-group" class="flex items-center gap-1">
-      <button onclick="insertImageAtContext(); hideContextMenu()" class="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-500 text-white font-medium">🖼️ เพิ่มรูปภาพตรงนี้</button>
+      <button onclick="insertImageAtContext(); hideContextMenu()" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium">🖼️ เพิ่มรูปภาพตรงนี้</button>
     </div>
   </div>
 
@@ -189,7 +233,14 @@
       <div class="flex items-center gap-2 text-white font-bold text-lg">
         <span class="text-blue-400">◎</span> <span>Learn</span>
       </div>
-      <button onclick="saveAndExitLearnMode()" class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition">💾 บันทึกและออก</button>
+      <div class="flex items-center gap-2">
+        <!-- Language Switcher (Instant Toggle, Same Score & Index) -->
+        <div class="flex bg-[#1a1842] border border-[#3f4a7a] p-0.5 rounded-lg text-xs">
+          <button id="learn-lang-en" onclick="setLearnLang('en')" class="px-3 py-1 rounded-md bg-blue-600 text-white font-bold transition">🇬🇧 EN</button>
+          <button id="learn-lang-th" onclick="setLearnLang('th')" class="px-3 py-1 rounded-md text-slate-300 hover:text-white transition">🇹🇭 TH</button>
+        </div>
+        <button onclick="saveAndExitLearnMode()" class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition">💾 บันทึกและออก</button>
+      </div>
     </div>
 
     <!-- Progress Bar (Green + Red Stacked) -->
@@ -217,13 +268,22 @@
         </div>
       </div>
 
-      <!-- Pop-down Edit Box -->
+      <!-- Pop-down Edit Box (Both EN & TH) -->
       <div id="learn-edit-box" class="hidden mb-3 bg-[#1a1842] border border-[#3f4a7a] rounded-xl p-4 space-y-2">
         <div class="flex justify-between items-center text-xs font-bold text-slate-200">
           <span>⚙️ แก้ไขคำถาม / [เฉลย] ของการ์ดนี้</span>
           <button onclick="toggleLearnEditBox()" class="text-slate-400 hover:text-white">✕</button>
         </div>
-        <textarea id="learn-edit-input" rows="2" class="w-full p-2.5 text-sm bg-[#0a092d] border border-[#4a5588] rounded-lg text-white outline-none focus:border-blue-400"></textarea>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] text-blue-300 font-bold">🇬🇧 EN</label>
+            <textarea id="learn-edit-input-en" rows="2" class="w-full p-2 text-sm bg-[#0a092d] border border-[#4a5588] rounded-lg text-white outline-none focus:border-blue-400"></textarea>
+          </div>
+          <div>
+            <label class="text-[11px] text-emerald-300 font-bold">🇹🇭 TH</label>
+            <textarea id="learn-edit-input-th" rows="2" class="w-full p-2 text-sm bg-[#0a092d] border border-[#4a5588] rounded-lg text-white outline-none focus:border-emerald-400"></textarea>
+          </div>
+        </div>
         <div class="flex justify-end">
           <button onclick="saveLearnQuestionEdit()" class="px-3 py-1 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-lg">💾 บันทึกการแก้ไข</button>
         </div>
@@ -232,7 +292,7 @@
       <!-- Question Area -->
       <div id="learn-card-stage" class="my-auto space-y-4">
         <div class="text-xs font-semibold tracking-wider text-slate-400 uppercase flex items-center gap-2">
-          <span>Definition</span>
+          <span id="learn-lang-indicator">Definition (EN)</span>
           <span id="learn-status-pill" class="hidden text-[10px] px-2 py-0.5 rounded-full"></span>
         </div>
         <img id="learn-question-img" src="" onclick="openLightbox(this.src)" class="hidden max-h-60 mx-auto rounded-xl border border-[#2e3856] object-contain cursor-zoom-in hover:opacity-90 transition" title="คลิกเพื่อดูรูปขนาดใหญ่">
@@ -255,24 +315,23 @@
         <input id="learn-answer-input" type="text" placeholder="Type the answer" autocomplete="off"
           class="learn-input w-full px-4 py-3.5 rounded-xl text-white text-base sm:text-lg placeholder-slate-500">
 
-        <!-- Bottom Action Bar: Left = Controls (Q/W/E/R/รูป/แก้ไข), Right = Skip/Answer -->
+        <!-- Bottom Action Bar -->
         <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
-          <!-- ซ้ายล่าง: ปุ่มย้อนดู + ดาว + ตกใจ + โน้ต + รูป + แก้ไข -->
           <div class="flex items-center gap-1.5 flex-wrap">
-            <button onclick="prevLearnCard()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-medium flex items-center gap-1 transition" title="ย้อนดูข้อที่ผ่านมา (คีย์ลัดหลังเฉลย: Q)">
+            <button onclick="prevLearnCard()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-medium flex items-center gap-1 transition">
               <span>← ย้อนดู</span><span class="text-slate-400 font-bold">[Q]</span>
             </button>
-            <button id="learn-star-btn" onclick="toggleLearnStar()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[11px] font-medium flex items-center gap-1 transition" title="ติดดาวหมายเหตุ (คีย์ลัดหลังเฉลย: W)">
+            <button id="learn-star-btn" onclick="toggleLearnStar()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[11px] font-medium flex items-center gap-1 transition">
               <span>☆ ดาว</span><span class="text-slate-400 font-bold">[W]</span>
             </button>
-            <button id="learn-warn-btn" onclick="toggleLearnWarn()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[11px] font-medium flex items-center gap-1 transition" title="ข้อที่ผิดบ่อย (คีย์ลัดหลังเฉลย: E)">
+            <button id="learn-warn-btn" onclick="toggleLearnWarn()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[11px] font-medium flex items-center gap-1 transition">
               <span>! ผิดบ่อย</span><span class="text-slate-400 font-bold">[E]</span>
             </button>
-            <button onclick="toggleLearnMemoBox()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-medium flex items-center gap-1 transition" title="จดโน้ตเทคนิคจำ (คีย์ลัดหลังเฉลย: R)">
+            <button onclick="toggleLearnMemoBox()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-medium flex items-center gap-1 transition">
               <span>📝 โน้ต</span><span class="text-slate-400 font-bold">[R]</span>
             </button>
-            <button onclick="openQuizImageModal(learnQueue[learnIndex]?.qid)" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-medium transition" title="จัดการรูปภาพของการ์ดนี้">🖼️ รูป</button>
-            <button onclick="toggleLearnEditBox()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-medium transition" title="แก้ไขคำถามและเฉลย">⚙️ แก้ไข</button>
+            <button onclick="openQuizImageModal(learnQueue[learnIndex]?.qid)" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-medium transition">🖼️ รูป</button>
+            <button onclick="toggleLearnEditBox()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-medium transition">⚙️ แก้ไข</button>
           </div>
 
           <div class="flex items-center gap-3">
@@ -316,7 +375,7 @@
     </div>
   </div>
 
-  <!-- ==================== IMAGE LIGHTBOX (ดูรูปขนาดใหญ่) ==================== -->
+  <!-- ==================== IMAGE LIGHTBOX ==================== -->
   <div id="lightbox" onclick="closeLightbox()" class="hidden fixed inset-0 z-[70] bg-black/95 flex items-center justify-center p-4 cursor-zoom-out">
     <button onclick="closeLightbox()" class="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white text-xl flex items-center justify-center">✕</button>
     <img id="lightbox-img" src="" class="max-w-full max-h-[92vh] rounded-xl shadow-2xl object-contain">
@@ -340,13 +399,24 @@
     const docRef = db.collection('notebooks').doc('my_blurting_data');
 
     let chapters = [];
-    let folders = []; // [{ id, name, collapsed }]
+    let folders = [];
     let activeId = null;
     let targetNodeForImage = null;
     let undoStack = [], redoStack = [], draggedImgWrapper = null, currentZoom = 100, isDirectEditing = false;
 
+    // Learn Mode State
     let learnQueue = [], learnIndex = 0, learnResults = {}, learnAddedAccepted = [], learnShowingResult = false;
+    let learnLang = 'en'; // Default is English ('en')
     let learnModalQuizId = null, tempQuizImgSrc = '';
+
+    // Selection State for Bulk Actions
+    let selectedQuizIds = new Set();
+
+    // Drawing Canvas State (iPad / Apple Pencil)
+    let drawTool = null; // null | 'pen' | 'highlighter' | 'eraser'
+    let drawColor = '#facc15';
+    let isDrawing = false;
+    let lastX = 0, lastY = 0;
 
     function applyData(data) {
       if (Array.isArray(data)) {
@@ -377,7 +447,7 @@
           const saved = localStorage.getItem('blurting_notebook_data');
           const initialData = saved ? JSON.parse(saved) : {
             folders: [{ id: 'f_default', name: 'ทั่วไป (General)', collapsed: false }],
-            chapters: [{ id: 'ch_welcome', folderId: 'f_default', title: 'บทเรียนแรก', content: '# ยินดีต้อนรับสู่สมุดจด Blurting\nกดปุ่ม **แก้ไข** เพื่อเริ่มจดได้ทันที', renderedHtml: '', quizzes: [] }]
+            chapters: [{ id: 'ch_welcome', folderId: 'f_default', title: 'บทเรียนแรก', content: '# ยินดีต้อนรับสู่สมุดจด Blurting\nกดปุ่ม **แก้ไข** เพื่อเริ่มจดได้ทันที', renderedHtml: '', drawingData: '', quizzes: [] }]
           };
           applyData(initialData);
           await docRef.set(initialData);
@@ -388,7 +458,7 @@
         const saved = localStorage.getItem('blurting_notebook_data');
         const fallbackData = saved ? JSON.parse(saved) : {
           folders: [{ id: 'f_default', name: 'ทั่วไป (General)', collapsed: false }],
-          chapters: [{ id: 'ch_welcome', folderId: 'f_default', title: 'บทเรียนแรก', content: '# ยินดีต้อนรับสู่สมุดจด Blurting\nกดปุ่ม **แก้ไข** เพื่อเริ่มจดได้ทันที', renderedHtml: '', quizzes: [] }]
+          chapters: [{ id: 'ch_welcome', folderId: 'f_default', title: 'บทเรียนแรก', content: '# ยินดีต้อนรับสู่สมุดจด Blurting\nกดปุ่ม **แก้ไข** เพื่อเริ่มจดได้ทันที', renderedHtml: '', drawingData: '', quizzes: [] }]
         };
         applyData(fallbackData);
         document.getElementById('save-status').textContent = 'ออฟไลน์ (บันทึกในเครื่อง) ⚠️';
@@ -431,7 +501,7 @@
       syncToServer(); renderSidebar(); renderActiveChapter();
     }
     function addChapter(fid) {
-      const c = { id: 'ch_' + Date.now(), folderId: fid, title: `บทใหม่`, content: '', renderedHtml: '', quizzes: [] };
+      const c = { id: 'ch_' + Date.now(), folderId: fid, title: `บทใหม่`, content: '', renderedHtml: '', drawingData: '', quizzes: [] };
       chapters.push(c); activeId = c.id;
       syncToServer(); renderSidebar(); renderActiveChapter();
     }
@@ -456,7 +526,15 @@
       }).join('');
     }
 
-    function selectChapter(id) { activeId = id; undoStack = []; redoStack = []; targetNodeForImage = null; isDirectEditing = false; document.getElementById('note-view').contentEditable = 'false'; document.getElementById('note-view').classList.remove('editing-active'); document.getElementById('btn-edit-note').textContent = '✏️ แก้ไข'; renderSidebar(); renderActiveChapter(); if (window.innerWidth < 768) toggleSidebar(false); }
+    function selectChapter(id) {
+      activeId = id; undoStack = []; redoStack = []; targetNodeForImage = null; isDirectEditing = false;
+      selectedQuizIds.clear();
+      document.getElementById('note-view').contentEditable = 'false';
+      document.getElementById('note-view').classList.remove('editing-active');
+      document.getElementById('btn-edit-note').textContent = '✏️ แก้ไข';
+      renderSidebar(); renderActiveChapter();
+      if (window.innerWidth < 768) toggleSidebar(false);
+    }
     function toggleSidebar(f) { const sb = document.getElementById('sidebar'); if (f === false) sb.classList.add('-translate-x-full'); else sb.classList.toggle('-translate-x-full'); }
     function getActive() { return chapters.find(c => c.id === activeId); }
     function renderActiveChapter() {
@@ -464,9 +542,13 @@
       document.getElementById('ch-title-input').value = ch.title;
       const v = document.getElementById('note-view'); v.innerHTML = ch.renderedHtml || parseMarkdown(ch.content); bindImageWrappers();
       document.getElementById('note-editor').value = ch.content || '';
-      document.getElementById('quiz-count').textContent = (ch.quizzes || []).length;
+      const activeQuizzes = (ch.quizzes || []).filter(q => !q.hidden);
+      const hiddenCount = (ch.quizzes || []).filter(q => q.hidden).length;
+      document.getElementById('quiz-count').textContent = activeQuizzes.length;
+      document.getElementById('hidden-count').textContent = hiddenCount;
       updateLearnResumeBanner(ch);
       renderQuizzes(ch);
+      setTimeout(() => resizeAndLoadCanvas(ch.drawingData || ''), 50);
     }
     function renameChapter(t) { const ch = getActive(); if (!ch) return; ch.title = t; syncToServer(); renderSidebar(); }
     function deleteCurrentChapter() { if (chapters.length <= 1) return alert('ต้องเหลืออย่างน้อย 1 บทครับ'); if (!confirm('ต้องการลบบทนี้ใช่ไหม?')) return; chapters = chapters.filter(c => c.id !== activeId); activeId = chapters[0].id; syncToServer(); renderSidebar(); renderActiveChapter(); }
@@ -476,11 +558,113 @@
       document.getElementById('sticky-note-toolbar').classList.toggle('hidden', m !== 'note');
       document.getElementById('tab-btn-note').className = m === 'note' ? "px-3 py-1 rounded-md bg-zinc-700 text-white font-semibold transition" : "px-3 py-1 rounded-md text-zinc-400 hover:text-white transition";
       document.getElementById('tab-btn-quiz').className = m === 'quiz' ? "px-3 py-1 rounded-md bg-zinc-700 text-white font-semibold transition" : "px-3 py-1 rounded-md text-zinc-400 hover:text-white transition";
+      if (m === 'note') setTimeout(() => resizeAndLoadCanvas(getActive()?.drawingData || ''), 50);
     }
 
-    // ---------- Note / Zoom / Highlight ----------
-    function changeZoom(d) { currentZoom = Math.max(70, Math.min(160, currentZoom + d)); document.getElementById('zoom-label').textContent = currentZoom + '%'; document.getElementById('note-view').style.fontSize = currentZoom + '%'; }
-    function resetZoom() { currentZoom = 100; document.getElementById('zoom-label').textContent = '100%'; document.getElementById('note-view').style.fontSize = '100%'; }
+    // ---------- Apple Pencil / Canvas Drawing ----------
+    function setDrawTool(tool) {
+      if (drawTool === tool) {
+        drawTool = null;
+      } else {
+        drawTool = tool;
+        if (isDirectEditing) toggleDirectEdit();
+      }
+      const canvas = document.getElementById('draw-canvas');
+      canvas.classList.toggle('drawing-enabled', !!drawTool);
+      document.getElementById('btn-draw-pen').classList.toggle('draw-tool-active', drawTool === 'pen');
+      document.getElementById('btn-draw-hl').classList.toggle('draw-tool-active', drawTool === 'highlighter');
+      document.getElementById('btn-draw-eraser').classList.toggle('draw-tool-active', drawTool === 'eraser');
+      document.getElementById('btn-draw-clear').classList.toggle('hidden', !drawTool);
+    }
+    function updateDrawColor(c) { drawColor = c; }
+    function resizeAndLoadCanvas(dataUrl) {
+      const noteEl = document.getElementById('note-view');
+      const canvas = document.getElementById('draw-canvas');
+      if (!noteEl || !canvas) return;
+      const w = noteEl.offsetWidth;
+      const h = Math.max(noteEl.offsetHeight, 400);
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (dataUrl) {
+        const img = new Image();
+        img.onload = () => ctx.drawImage(img, 0, 0);
+        img.src = dataUrl;
+      }
+    }
+    function clearDrawing() {
+      if (!confirm('ล้างลายเส้นทั้งหมดในบทนี้ใช่ไหม?')) return;
+      const canvas = document.getElementById('draw-canvas');
+      canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+      const ch = getActive();
+      if (ch) { ch.drawingData = ''; syncToServer(); }
+    }
+    (function initCanvasEvents() {
+      const canvas = document.getElementById('draw-canvas');
+      const getPos = (e) => {
+        const r = canvas.getBoundingClientRect();
+        return { x: (e.clientX - r.left) * (canvas.width / r.width), y: (e.clientY - r.top) * (canvas.height / r.height) };
+      };
+      canvas.addEventListener('pointerdown', (e) => {
+        if (!drawTool) return;
+        e.preventDefault();
+        canvas.setPointerCapture(e.pointerId);
+        isDrawing = true;
+        const p = getPos(e);
+        lastX = p.x; lastY = p.y;
+      });
+      canvas.addEventListener('pointermove', (e) => {
+        if (!isDrawing || !drawTool) return;
+        e.preventDefault();
+        const ctx = canvas.getContext('2d');
+        const p = getPos(e);
+        ctx.beginPath();
+        ctx.moveTo(lastX, lastY);
+        ctx.lineTo(p.x, p.y);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        const pressure = e.pressure && e.pressure > 0 ? e.pressure : 0.6;
+        if (drawTool === 'eraser') {
+          ctx.globalCompositeOperation = 'destination-out';
+          ctx.lineWidth = 22;
+          ctx.globalAlpha = 1;
+        } else if (drawTool === 'highlighter') {
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.strokeStyle = drawColor;
+          ctx.lineWidth = 18;
+          ctx.globalAlpha = 0.28;
+        } else {
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.strokeStyle = drawColor;
+          ctx.lineWidth = Math.max(1.5, pressure * 4.5);
+          ctx.globalAlpha = 1;
+        }
+        ctx.stroke();
+        lastX = p.x; lastY = p.y;
+      });
+      const stopDraw = () => {
+        if (!isDrawing) return;
+        isDrawing = false;
+        const ch = getActive();
+        if (ch) {
+          ch.drawingData = canvas.toDataURL('image/png');
+          syncToServer();
+        }
+      };
+      canvas.addEventListener('pointerup', stopDraw);
+      canvas.addEventListener('pointercancel', stopDraw);
+      window.addEventListener('resize', () => {
+        const ch = getActive();
+        if (ch) resizeAndLoadCanvas(ch.drawingData || '');
+      });
+    })();
+
+    // ---------- Note / Zoom / Highlight (with iPad Touch Selection) ----------
+    function changeZoom(d) { currentZoom = Math.max(70, Math.min(160, currentZoom + d)); document.getElementById('zoom-label').textContent = currentZoom + '%'; document.getElementById('note-view').style.fontSize = currentZoom + '%'; setTimeout(() => resizeAndLoadCanvas(getActive()?.drawingData || ''), 50); }
+    function resetZoom() { currentZoom = 100; document.getElementById('zoom-label').textContent = '100%'; document.getElementById('note-view').style.fontSize = '100%'; setTimeout(() => resizeAndLoadCanvas(getActive()?.drawingData || ''), 50); }
     function pushHistory() { const v = document.getElementById('note-view'); undoStack.push(v.innerHTML); if (undoStack.length > 30) undoStack.shift(); redoStack = []; }
     function undoAction() { if (isDirectEditing) { document.execCommand('undo'); return; } if (!undoStack.length) return; const v = document.getElementById('note-view'); redoStack.push(v.innerHTML); v.innerHTML = undoStack.pop(); bindImageWrappers(); getActive().renderedHtml = v.innerHTML; syncToServer(); }
     function redoAction() { if (isDirectEditing) { document.execCommand('redo'); return; } if (!redoStack.length) return; const v = document.getElementById('note-view'); undoStack.push(v.innerHTML); v.innerHTML = redoStack.pop(); bindImageWrappers(); getActive().renderedHtml = v.innerHTML; syncToServer(); }
@@ -500,6 +684,7 @@
       } cl(-1); return html;
     }
     function toggleDirectEdit() {
+      if (drawTool) setDrawTool(null);
       const v = document.getElementById('note-view'), ed = document.getElementById('note-editor'), btn = document.getElementById('btn-edit-note');
       if (!ed.classList.contains('hidden')) { ed.classList.add('hidden'); v.classList.remove('hidden'); }
       isDirectEditing = !isDirectEditing; v.contentEditable = isDirectEditing ? 'true' : 'false'; v.classList.toggle('editing-active', isDirectEditing);
@@ -507,8 +692,8 @@
       btn.className = isDirectEditing ? "px-3 py-1 text-xs sm:text-sm bg-emerald-700 hover:bg-emerald-600 text-white rounded-md font-medium transition" : "px-3 py-1 text-xs sm:text-sm bg-zinc-800 hover:bg-zinc-700 text-white rounded-md font-medium border border-zinc-700 transition";
       if (isDirectEditing) v.focus(); else manualSave();
     }
-    function toggleRawMarkdown() { const v = document.getElementById('note-view'), ed = document.getElementById('note-editor'), s = ed.classList.contains('hidden'); ed.classList.toggle('hidden', !s); v.classList.toggle('hidden', s); if (s) { isDirectEditing = false; v.contentEditable = 'false'; v.classList.remove('editing-active'); document.getElementById('btn-edit-note').textContent = '✏️ แก้ไข'; ed.focus(); } }
-    function manualSave() { const ch = getActive(); if (!ch) return; const v = document.getElementById('note-view'), ed = document.getElementById('note-editor'); if (!ed.classList.contains('hidden')) { const imgs = Array.from(v.querySelectorAll('.img-wrapper')).map(e => e.outerHTML); ch.content = ed.value; ch.renderedHtml = parseMarkdown(ch.content) + imgs.join(''); ed.classList.add('hidden'); v.classList.remove('hidden'); renderActiveChapter(); } else { ch.renderedHtml = v.innerHTML; } syncToServer(); }
+    function toggleRawMarkdown() { if (drawTool) setDrawTool(null); const v = document.getElementById('note-view'), ed = document.getElementById('note-editor'), s = ed.classList.contains('hidden'); ed.classList.toggle('hidden', !s); v.classList.toggle('hidden', s); document.getElementById('draw-canvas').classList.toggle('hidden', s); if (s) { isDirectEditing = false; v.contentEditable = 'false'; v.classList.remove('editing-active'); document.getElementById('btn-edit-note').textContent = '✏️ แก้ไข'; ed.focus(); } }
+    function manualSave() { const ch = getActive(); if (!ch) return; const v = document.getElementById('note-view'), ed = document.getElementById('note-editor'); if (!ed.classList.contains('hidden')) { const imgs = Array.from(v.querySelectorAll('.img-wrapper')).map(e => e.outerHTML); ch.content = ed.value; ch.renderedHtml = parseMarkdown(ch.content) + imgs.join(''); ed.classList.add('hidden'); v.classList.remove('hidden'); document.getElementById('draw-canvas').classList.remove('hidden'); renderActiveChapter(); } else { ch.renderedHtml = v.innerHTML; } syncToServer(); }
     function createImageElement(src) { const w = document.createElement('div'); w.className = 'img-wrapper'; w.draggable = true; w.contentEditable = false; w.style.width = '55%'; w.innerHTML = `<div class="img-controls"><button onclick="resizeImg(this,-10)" class="text-[11px] px-1.5 text-zinc-200 hover:bg-zinc-700 rounded">−</button><button onclick="resizeImg(this,10)" class="text-[11px] px-1.5 text-zinc-200 hover:bg-zinc-700 rounded">+</button><button onclick="deleteImg(this)" class="text-[11px] px-1.5 text-red-400 hover:bg-red-900 rounded">🗑️</button></div><img src="${src}">`; return w; }
     function insertImageNode(w) { const v = document.getElementById('note-view'); if (targetNodeForImage && v.contains(targetNodeForImage)) targetNodeForImage.parentNode.insertBefore(w, targetNodeForImage.nextSibling); else v.appendChild(w); bindImageWrappers(); getActive().renderedHtml = v.innerHTML; syncToServer(); }
     function resizeImg(b, d) { pushHistory(); const w = b.closest('.img-wrapper'); const pw = w.parentElement.clientWidth || 700; w.style.width = Math.max(15, Math.min(100, Math.round((w.offsetWidth/pw)*100)+d)) + '%'; getActive().renderedHtml = document.getElementById('note-view').innerHTML; syncToServer(); }
@@ -520,24 +705,131 @@
     function triggerImageInsert(n) { if (n !== null) targetNodeForImage = n; document.getElementById('img-upload-input').click(); }
     function insertImageAtContext() { document.getElementById('img-upload-input').click(); }
     function handleImageUpload(e) { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = ev => { pushHistory(); insertImageNode(createImageElement(ev.target.result)); e.target.value = ''; }; r.readAsDataURL(f); }
-    document.getElementById('note-view').addEventListener('contextmenu', e => { e.preventDefault(); const b = e.target.closest('p,li,h1,h2,h3,h4,hr,.img-wrapper'); if (b) targetNodeForImage = b; const hasSel = window.getSelection() && !window.getSelection().isCollapsed; document.getElementById('ctx-highlight-group').classList.toggle('hidden', !hasSel); document.getElementById('ctx-image-group').classList.toggle('hidden', hasSel); const m = document.getElementById('context-menu'); m.style.left = Math.min(e.clientX, window.innerWidth - 260) + 'px'; m.style.top = Math.min(e.clientY, window.innerHeight - 50) + 'px'; m.classList.remove('hidden'); });
-    document.addEventListener('click', e => { if (!document.getElementById('context-menu').contains(e.target)) hideContextMenu(); });
+
+    // Right-click menu
+    document.getElementById('note-view').addEventListener('contextmenu', e => { e.preventDefault(); const b = e.target.closest('p,li,h1,h2,h3,h4,hr,.img-wrapper'); if (b) targetNodeForImage = b; const hasSel = window.getSelection() && !window.getSelection().isCollapsed; document.getElementById('ctx-highlight-group').classList.toggle('hidden', !hasSel); document.getElementById('ctx-image-group').classList.toggle('hidden', hasSel); const m = document.getElementById('context-menu'); m.style.left = Math.min(e.clientX, window.innerWidth - 280) + 'px'; m.style.top = Math.min(e.clientY, window.innerHeight - 50) + 'px'; m.classList.remove('hidden'); });
+
+    // Auto Floating Highlight Bar on Text Selection (iPad / Touch / Mouse)
+    let selTimer = null;
+    document.addEventListener('selectionchange', () => {
+      if (drawTool) return;
+      clearTimeout(selTimer);
+      selTimer = setTimeout(() => {
+        const sel = window.getSelection();
+        const v = document.getElementById('note-view');
+        if (!sel || sel.isCollapsed || !sel.rangeCount || !v.contains(sel.anchorNode) || v.classList.contains('hidden')) {
+          return;
+        }
+        const rect = sel.getRangeAt(0).getBoundingClientRect();
+        if (rect.width === 0 && rect.height === 0) return;
+        document.getElementById('ctx-highlight-group').classList.remove('hidden');
+        document.getElementById('ctx-image-group').classList.add('hidden');
+        const m = document.getElementById('context-menu');
+        m.style.left = Math.max(10, Math.min(rect.left, window.innerWidth - 280)) + 'px';
+        m.style.top = Math.max(10, rect.top - 48) + 'px';
+        m.classList.remove('hidden');
+      }, 220);
+    });
+
+    document.addEventListener('click', e => { if (!document.getElementById('context-menu').contains(e.target) && (!window.getSelection() || window.getSelection().isCollapsed)) hideContextMenu(); });
     function hideContextMenu() { document.getElementById('context-menu').classList.add('hidden'); }
     function applyHighlight(c) { const v = document.getElementById('note-view'), sel = window.getSelection(); if (!sel.rangeCount || sel.isCollapsed) return; const r = sel.getRangeAt(0); if (!v.contains(r.commonAncestorContainer)) return; pushHistory(); const m = document.createElement('mark'); m.className = c; try { r.surroundContents(m); } catch { m.appendChild(r.extractContents()); r.insertNode(m); } sel.removeAllRanges(); getActive().renderedHtml = v.innerHTML; syncToServer(); }
     function removeHighlight() { const sel = window.getSelection(); if (!sel.rangeCount || sel.isCollapsed) return; const n = sel.anchorNode.parentElement; if (n && n.tagName === 'MARK') { pushHistory(); const p = n.parentNode; while (n.firstChild) p.insertBefore(n.firstChild, n); p.removeChild(n); getActive().renderedHtml = document.getElementById('note-view').innerHTML; syncToServer(); } sel.removeAllRanges(); }
 
-    // ---------- แบบฝึกหัด + ลากวางรูปภาพ (Drag & Drop) ----------
-    function addQuiz() {
-      const ch = getActive(), raw = document.getElementById('new-quiz-input').value.trim(); if (!raw) return;
-      const cards = raw.split('/*/').map(s => s.trim()).filter(Boolean); let added = 0; if (!ch.quizzes) ch.quizzes = [];
-      for (const c of cards) { if (c.includes('[') && c.includes(']')) { ch.quizzes.push({ id: 'q_' + Date.now() + '_' + Math.random().toString(36).slice(2,6), text: c, accepted: {}, starred: false, frequentWrong: false, memo: '', image: '', imagePos: 'question' }); added++; } }
-      if (!added) return alert('กรุณาครอบคำตอบด้วยวงเล็บเหลี่ยม เช่น [HCO3-]');
-      document.getElementById('new-quiz-input').value = ''; syncToServer(); renderActiveChapter();
+    // ---------- แบบฝึกหัด (2 ภาษา + เลือกติ๊ก/ซ่อน/ลบ) ----------
+    function getQuizTextByLang(q, lang) {
+      if (lang === 'en') return (q.textEn && q.textEn.trim()) ? q.textEn : (q.text || '');
+      return (q.text && q.text.trim()) ? q.text : (q.textEn || '');
     }
+
+    function addQuiz() {
+      const ch = getActive();
+      const rawEn = document.getElementById('new-quiz-input-en').value.trim();
+      const rawTh = document.getElementById('new-quiz-input-th').value.trim();
+      if (!rawEn && !rawTh) return alert('กรุณากรอกโจทย์อย่างน้อย 1 ภาษาครับ');
+
+      const cardsEn = rawEn ? rawEn.split('/*/').map(s => s.trim()).filter(Boolean) : [];
+      const cardsTh = rawTh ? rawTh.split('/*/').map(s => s.trim()).filter(Boolean) : [];
+      const maxLen = Math.max(cardsEn.length, cardsTh.length);
+      if (!ch.quizzes) ch.quizzes = [];
+
+      let added = 0;
+      for (let i = 0; i < maxLen; i++) {
+        const en = cardsEn[i] || '';
+        const th = cardsTh[i] || '';
+        if ((en.includes('[') && en.includes(']')) || (th.includes('[') && th.includes(']'))) {
+          ch.quizzes.push({
+            id: 'q_' + Date.now() + '_' + Math.random().toString(36).slice(2,6),
+            text: th || en,       // TH (fallback EN for legacy compatibility)
+            textEn: en || '',     // EN version
+            accepted: {},
+            starred: false,
+            frequentWrong: false,
+            hidden: false,
+            memo: '',
+            image: '',
+            imagePos: 'question'
+          });
+          added++;
+        }
+      }
+      if (!added) return alert('กรุณาครอบคำตอบด้วยวงเล็บเหลี่ยม เช่น [HCO3-]');
+      document.getElementById('new-quiz-input-en').value = '';
+      document.getElementById('new-quiz-input-th').value = '';
+      syncToServer(); renderActiveChapter();
+    }
+
     function toggleQuizEdit(qid, s) { document.getElementById(`q-view-${qid}`).classList.toggle('hidden', s); document.getElementById(`q-edit-${qid}`).classList.toggle('hidden', !s); }
-    function saveQuizEdit(qid) { const q = getActive().quizzes.find(x => x.id === qid), t = document.getElementById(`q-textarea-${qid}`).value.trim(); if (!t || !t.includes('[') || !t.includes(']')) return alert('กรุณาครอบคำตอบด้วย [คำตอบ]'); q.text = t; syncToServer(); renderActiveChapter(); }
-    function deleteQuiz(qid) { if (!confirm('ลบการ์ดคำถามนี้ใช่ไหม?')) return; const ch = getActive(); ch.quizzes = ch.quizzes.filter(q => q.id !== qid); syncToServer(); renderActiveChapter(); }
+    function saveQuizEdit(qid) {
+      const q = getActive().quizzes.find(x => x.id === qid);
+      const tEn = document.getElementById(`q-textarea-en-${qid}`).value.trim();
+      const tTh = document.getElementById(`q-textarea-th-${qid}`).value.trim();
+      if (!tEn && !tTh) return alert('กรุณากรอกโจทย์อย่างน้อย 1 ภาษา');
+      if (!((tEn.includes('[') && tEn.includes(']')) || (tTh.includes('[') && tTh.includes(']')))) {
+        return alert('กรุณาครอบคำตอบด้วย [คำตอบ]');
+      }
+      q.textEn = tEn;
+      q.text = tTh || tEn;
+      syncToServer(); renderActiveChapter();
+    }
+    function deleteQuiz(qid) { if (!confirm('ลบการ์ดคำถามนี้ใช่ไหม?')) return; const ch = getActive(); ch.quizzes = ch.quizzes.filter(q => q.id !== qid); selectedQuizIds.delete(qid); syncToServer(); renderActiveChapter(); }
+    function toggleHideQuiz(qid) { const q = getActive().quizzes.find(x => x.id === qid); q.hidden = !q.hidden; syncToServer(); renderActiveChapter(); }
     function toggleCardFlag(qid, field) { const q = getActive().quizzes.find(x => x.id === qid); q[field] = !q[field]; syncToServer(); renderActiveChapter(); }
+
+    // Selection & Bulk Actions
+    function toggleSelectQuiz(qid, checked) {
+      if (checked) selectedQuizIds.add(qid);
+      else selectedQuizIds.delete(qid);
+      updateSelectedUI();
+    }
+    function toggleSelectAllQuizzes(checked) {
+      const ch = getActive();
+      const showHidden = document.getElementById('chk-show-hidden').checked;
+      const visible = (ch.quizzes || []).filter(q => showHidden || !q.hidden);
+      selectedQuizIds.clear();
+      if (checked) visible.forEach(q => selectedQuizIds.add(q.id));
+      renderQuizzes(ch);
+    }
+    function updateSelectedUI() {
+      document.getElementById('selected-count-label').textContent = `เลือกแล้ว ${selectedQuizIds.size} ข้อ`;
+    }
+    function bulkHideSelected(hideFlag) {
+      if (!selectedQuizIds.size) return alert('กรุณาติ๊กเลือกการ์ดก่อนครับ');
+      const ch = getActive();
+      ch.quizzes.forEach(q => { if (selectedQuizIds.has(q.id)) q.hidden = hideFlag; });
+      selectedQuizIds.clear();
+      document.getElementById('chk-select-all').checked = false;
+      syncToServer(); renderActiveChapter();
+    }
+    function bulkDeleteSelected() {
+      if (!selectedQuizIds.size) return alert('กรุณาติ๊กเลือกการ์ดที่ต้องการลบก่อนครับ');
+      if (!confirm(`ลบการ์ดที่เลือกจำนวน ${selectedQuizIds.size} ข้อใช่ไหม?`)) return;
+      const ch = getActive();
+      ch.quizzes = ch.quizzes.filter(q => !selectedQuizIds.has(q.id));
+      selectedQuizIds.clear();
+      document.getElementById('chk-select-all').checked = false;
+      syncToServer(); renderActiveChapter();
+    }
 
     function handleCardDragOver(e, el) { e.preventDefault(); el.classList.add('drag-over'); }
     function handleCardDragLeave(el) { el.classList.remove('drag-over'); }
@@ -557,26 +849,41 @@
     }
 
     function renderQuizzes(ch) {
-      const container = document.getElementById('quiz-list'), list = ch.quizzes || [];
-      if (!list.length) { container.innerHTML = `<div class="bg-zinc-950 border border-zinc-800 rounded-xl p-6 text-center text-sm text-zinc-500">ยังไม่มีแบบฝึกหัดในบทนี้ เพิ่มด้านบนได้เลย</div>`; return; }
+      const container = document.getElementById('quiz-list');
+      const showHidden = document.getElementById('chk-show-hidden')?.checked;
+      const list = (ch.quizzes || []).filter(q => showHidden || !q.hidden);
+      updateSelectedUI();
+
+      if (!list.length) {
+        container.innerHTML = `<div class="bg-zinc-950 border border-zinc-800 rounded-xl p-6 text-center text-sm text-zinc-500">ไม่มีแบบฝึกหัดที่แสดงอยู่</div>`;
+        return;
+      }
       container.innerHTML = list.map((q, idx) => {
         let bIdx = 0;
-        const formatted = q.text.replace(/\[([^\]]+)\]/g, (_, ans) => `<input type="text" data-qid="${q.id}" data-bidx="${bIdx++}" data-answer="${ans.replace(/"/g,'&quot;')}" placeholder="Type here..." class="quiz-input mx-1 my-0.5 px-2.5 py-0.5 w-36 sm:w-44 bg-black border-b-2 border-zinc-600 focus:border-blue-400 outline-none text-white font-medium text-sm rounded-sm transition">`);
-        const badges = `${q.starred ? '<span class="px-1.5 py-0.5 rounded bg-yellow-900/60 text-yellow-300 text-[11px] font-bold">★ หมายเหตุ</span>' : ''} ${q.frequentWrong ? '<span class="px-1.5 py-0.5 rounded bg-red-900/60 text-red-300 text-[11px] font-bold">! ผิดบ่อย</span>' : ''} ${q.image ? `<span class="px-1.5 py-0.5 rounded bg-blue-900/60 text-blue-300 text-[11px]">🖼️ รูป (${q.imagePos === 'answer' ? 'เฉลย' : 'คำถาม'})</span>` : ''}`;
+        const displaySource = getQuizTextByLang(q, 'en');
+        const formatted = displaySource.replace(/\[([^\]]+)\]/g, (_, ans) => `<input type="text" data-qid="${q.id}" data-bidx="${bIdx++}" data-answer="${ans.replace(/"/g,'&quot;')}" placeholder="Type here..." class="quiz-input mx-1 my-0.5 px-2.5 py-0.5 w-36 sm:w-44 bg-black border-b-2 border-zinc-600 focus:border-blue-400 outline-none text-white font-medium text-sm rounded-sm transition">`);
+        const thSub = (q.textEn && q.text && q.textEn !== q.text) ? `<div class="mt-1 text-xs text-zinc-400">🇹🇭 ${q.text.replace(/[\[\]]/g,'')}</div>` : '';
+        const badges = `${q.hidden ? '<span class="px-1.5 py-0.5 rounded bg-amber-900/60 text-amber-300 text-[11px] font-bold">🙈 ซ่อนอยู่</span>' : ''} ${q.textEn ? '<span class="px-1.5 py-0.5 rounded bg-blue-950 text-blue-300 text-[11px]">EN/TH</span>' : '<span class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 text-[11px]">TH only</span>'} ${q.starred ? '<span class="px-1.5 py-0.5 rounded bg-yellow-900/60 text-yellow-300 text-[11px] font-bold">★ หมายเหตุ</span>' : ''} ${q.frequentWrong ? '<span class="px-1.5 py-0.5 rounded bg-red-900/60 text-red-300 text-[11px] font-bold">! ผิดบ่อย</span>' : ''} ${q.image ? `<span class="px-1.5 py-0.5 rounded bg-blue-900/60 text-blue-300 text-[11px]">🖼️ รูป (${q.imagePos === 'answer' ? 'เฉลย' : 'คำถาม'})</span>` : ''}`;
         const memoHtml = q.memo ? `<div class="mt-1.5 px-3 py-2 rounded-lg bg-[#121130] border border-[#2e3856] text-xs text-slate-200"><span class="font-bold text-blue-300">📝 โน้ต/เทคนิคจำ:</span> ${q.memo}</div>` : '';
         const imgHtml = q.image ? `<img src="${q.image}" onclick="openLightbox(this.src)" class="max-h-40 rounded-lg border border-zinc-700 mt-1 cursor-zoom-in">` : '';
+        const isChecked = selectedQuizIds.has(q.id) ? 'checked' : '';
         return `
           <div ondragover="handleCardDragOver(event, this)" ondragleave="handleCardDragLeave(this)" ondrop="handleCardDrop(event, '${q.id}', this)"
-            class="quiz-card-drop bg-zinc-950 border border-zinc-800 rounded-xl p-4 sm:p-5 flex flex-col gap-2 transition">
+            class="quiz-card-drop bg-zinc-950 border ${q.hidden ? 'border-amber-800/60 opacity-75' : 'border-zinc-800'} rounded-xl p-4 sm:p-5 flex flex-col gap-2 transition">
             <div id="q-view-${q.id}" class="flex flex-col gap-2">
               <div class="flex items-start justify-between gap-3">
-                <div class="text-sm sm:text-base leading-relaxed flex-1 text-zinc-200">
-                  <span class="font-bold text-zinc-400 mr-1">${idx + 1}.</span>${formatted}
-                  <div class="flex flex-wrap gap-1.5 mt-1.5">${badges}</div>
-                  ${imgHtml}
-                  ${memoHtml}
+                <div class="flex items-start gap-2.5 flex-1">
+                  <input type="checkbox" ${isChecked} onchange="toggleSelectQuiz('${q.id}', this.checked)" class="mt-1.5 accent-blue-500 w-4 h-4 cursor-pointer shrink-0">
+                  <div class="text-sm sm:text-base leading-relaxed flex-1 text-zinc-200">
+                    <span class="font-bold text-zinc-400 mr-1">${idx + 1}.</span>${formatted}
+                    ${thSub}
+                    <div class="flex flex-wrap gap-1.5 mt-1.5">${badges}</div>
+                    ${imgHtml}
+                    ${memoHtml}
+                  </div>
                 </div>
-                <div class="shrink-0 flex gap-1">
+                <div class="shrink-0 flex gap-1 flex-wrap justify-end">
+                  <button onclick="toggleHideQuiz('${q.id}')" class="px-2 py-1 text-xs rounded ${q.hidden ? 'bg-amber-700 text-white' : 'bg-zinc-800 text-zinc-400 hover:text-amber-300'}" title="${q.hidden ? 'แสดงการ์ด' : 'ซ่อนการ์ด'}">${q.hidden ? '👁️' : '🙈'}</button>
                   <button onclick="toggleCardFlag('${q.id}','starred')" class="px-2 py-1 text-xs rounded ${q.starred ? 'bg-yellow-700 text-white' : 'bg-zinc-800 text-zinc-400 hover:text-yellow-300'}" title="ติดดาว">★</button>
                   <button onclick="toggleCardFlag('${q.id}','frequentWrong')" class="px-2 py-1 text-xs rounded font-bold ${q.frequentWrong ? 'bg-red-700 text-white' : 'bg-zinc-800 text-zinc-400 hover:text-red-300'}" title="ผิดบ่อย">!</button>
                   <button onclick="openQuizImageModal('${q.id}')" class="px-2 py-1 text-xs bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded" title="รูปภาพ">🖼️</button>
@@ -587,7 +894,16 @@
               <div id="card-fb-${q.id}" class="hidden flex flex-wrap items-center gap-2 pt-2 border-t border-zinc-800/70 text-xs"></div>
             </div>
             <div id="q-edit-${q.id}" class="hidden space-y-2">
-              <textarea id="q-textarea-${q.id}" rows="2" class="w-full p-2.5 text-sm bg-black border border-zinc-600 rounded-lg text-white outline-none focus:border-blue-500">${q.text}</textarea>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[11px] text-blue-300 font-bold">🇬🇧 ภาษาอังกฤษ (EN)</label>
+                  <textarea id="q-textarea-en-${q.id}" rows="2" class="w-full p-2.5 text-sm bg-black border border-blue-900 rounded-lg text-white outline-none focus:border-blue-500">${q.textEn || ''}</textarea>
+                </div>
+                <div>
+                  <label class="text-[11px] text-emerald-300 font-bold">🇹🇭 ภาษาไทย (TH)</label>
+                  <textarea id="q-textarea-th-${q.id}" rows="2" class="w-full p-2.5 text-sm bg-black border border-emerald-900 rounded-lg text-white outline-none focus:border-emerald-500">${q.text || ''}</textarea>
+                </div>
+              </div>
               <div class="flex justify-end gap-2">
                 <button onclick="toggleQuizEdit('${q.id}', false)" class="px-3 py-1 text-xs bg-zinc-800 text-zinc-300 rounded">ยกเลิก</button>
                 <button onclick="saveQuizEdit('${q.id}')" class="px-3 py-1 text-xs bg-blue-600 hover:bg-blue-500 text-white rounded font-medium">บันทึก</button>
@@ -612,7 +928,7 @@
     function markAsCorrect(qid, bidx, ans) { const q = getActive().quizzes.find(x => x.id === qid); if (!q.accepted) q.accepted = {}; if (!q.accepted[bidx]) q.accepted[bidx] = []; const n = normalize(ans); if (!q.accepted[bidx].includes(n)) { q.accepted[bidx].push(n); syncToServer(); } checkAllQuiz(); }
     function resetQuizInputs() { document.querySelectorAll('.quiz-input').forEach(i => { i.value = ''; i.className = "quiz-input mx-1 my-0.5 px-2.5 py-0.5 w-36 sm:w-44 bg-black border-b-2 border-zinc-600 focus:border-blue-400 outline-none text-white font-medium text-sm rounded-sm"; }); document.querySelectorAll('[id^="card-fb-"]').forEach(e => e.classList.add('hidden')); }
 
-    // ==================== QUIZ IMAGE MODAL (แสดงข้อที่มีรูปแล้ว!) ====================
+    // ==================== QUIZ IMAGE MODAL ====================
     function openQuizImageModal(qid, droppedSrc = null) {
       if (!qid) return;
       learnModalQuizId = qid;
@@ -626,7 +942,7 @@
         <label class="flex items-center justify-between gap-2 cursor-pointer hover:bg-zinc-800/60 p-1 rounded">
           <div class="flex items-center gap-2 truncate">
             <input type="checkbox" value="${x.id}" class="apply-img-chk accent-blue-500 shrink-0">
-            <span class="truncate text-zinc-300">${x.text.replace(/[\[\]]/g,'')}</span>
+            <span class="truncate text-zinc-300">${getQuizTextByLang(x, 'en').replace(/[\[\]]/g,'')}</span>
           </div>
           ${x.image ? '<span class="shrink-0 px-1.5 py-0.5 text-[10px] bg-emerald-900/70 text-emerald-300 border border-emerald-700 rounded">มีรูปแล้ว</span>' : ''}
         </label>`).join('') || '<span class="text-zinc-500">ไม่มีข้ออื่น</span>';
@@ -644,27 +960,65 @@
       if (!document.getElementById('learn-overlay').classList.contains('hidden')) renderLearnCard();
     }
 
-    // ==================== LEARN MODE ====================
+    // ==================== LEARN MODE (2 ภาษา Default EN + สลับทันที) ====================
+    function getPromptAndAnswer(qObj, bIdx, lang) {
+      const raw = getQuizTextByLang(qObj, lang);
+      const matches = [...raw.matchAll(/\[([^\]]+)\]/g)];
+      const m = matches[bIdx] || matches[0];
+      if (!m) return { prompt: raw, answer: '' };
+      return {
+        prompt: raw.replace(m[0], ' __________ ').replace(/\[([^\]]+)\]/g, '$1'),
+        answer: m[1]
+      };
+    }
+
+    function setLearnLang(lang) {
+      learnLang = lang;
+      document.getElementById('learn-lang-en').className = lang === 'en' ? 'px-3 py-1 rounded-md bg-blue-600 text-white font-bold transition' : 'px-3 py-1 rounded-md text-slate-300 hover:text-white transition';
+      document.getElementById('learn-lang-th').className = lang === 'th' ? 'px-3 py-1 rounded-md bg-emerald-600 text-white font-bold transition' : 'px-3 py-1 rounded-md text-slate-300 hover:text-white transition';
+      document.getElementById('learn-lang-indicator').textContent = lang === 'en' ? 'Definition (EN)' : 'Definition (TH)';
+      if (learnIndex < learnQueue.length) {
+        const item = learnQueue[learnIndex];
+        const qObj = getActive().quizzes.find(x => x.id === item.qid);
+        if (qObj) {
+          const pa = getPromptAndAnswer(qObj, item.bidx, learnLang);
+          document.getElementById('learn-question-text').textContent = pa.prompt;
+        }
+      }
+    }
+
     function buildQueueFromQuizzes(list) {
       const arr = [];
-      list.forEach(q => { [...q.text.matchAll(/\[([^\]]+)\]/g)].forEach((m, bIdx) => { arr.push({ qid: q.id, bidx: bIdx, prompt: q.text.replace(m[0], ' __________ ').replace(/\[([^\]]+)\]/g, '$1'), answer: m[1] }); }); });
+      list.filter(q => !q.hidden).forEach(q => {
+        const baseText = getQuizTextByLang(q, 'en');
+        const matches = [...baseText.matchAll(/\[([^\]]+)\]/g)];
+        matches.forEach((m, bIdx) => {
+          arr.push({ qid: q.id, bidx: bIdx });
+        });
+      });
       return arr;
     }
+
     function updateLearnResumeBanner(ch) {
       const s = ch.learnState, btnR = document.getElementById('btn-resume-learn'), btnS = document.getElementById('btn-reset-learn'), info = document.getElementById('learn-saved-info');
       if (s && s.queue && s.index < s.queue.length && s.index > 0) {
         btnR.classList.remove('hidden'); btnS.classList.remove('hidden');
         btnR.textContent = `▶️ เล่นต่อ (ข้อ ${s.index + 1}/${s.queue.length})`;
         info.textContent = `มีรอบที่ค้างไว้: ข้อ ${s.index + 1} จาก ${s.queue.length}`;
-      } else { btnR.classList.add('hidden'); btnS.classList.add('hidden'); info.textContent = 'พิมพ์คำตอบแล้วกด Enter • ไม่พิมพ์แล้วกด Enter = ข้าม • ลากไฟล์รูปมาวางทับการ์ดได้ทันที'; }
+      } else { btnR.classList.add('hidden'); btnS.classList.add('hidden'); info.textContent = 'ค่าเริ่มต้นภาษาอังกฤษ (EN) • สลับ EN/TH ได้ทันทีขณะทบทวน • ลากไฟล์รูปมาวางทับการ์ดได้'; }
     }
     function resetLearnProgress() { const ch = getActive(); ch.learnState = null; syncToServer(); updateLearnResumeBanner(ch); }
+
     function openLearnMode(mode, customQueue = null) {
-      const ch = getActive(); if (!(ch.quizzes || []).length) return alert('ยังไม่มีโจทย์ในบทนี้ กรุณาเพิ่มโจทย์ก่อนครับ');
+      const ch = getActive();
+      const visibleQuizzes = (ch.quizzes || []).filter(q => !q.hidden);
+      if (!visibleQuizzes.length) return alert('ยังไม่มีโจทย์ที่แสดงอยู่ในบทนี้ครับ');
       if (customQueue) { learnQueue = customQueue; learnIndex = 0; learnResults = {}; learnAddedAccepted = []; }
       else if (mode === 'resume' && ch.learnState && ch.learnState.queue) { learnQueue = ch.learnState.queue; learnIndex = ch.learnState.index || 0; learnResults = ch.learnState.results || {}; learnAddedAccepted = ch.learnState.addedAccepted || []; }
       else { learnQueue = buildQueueFromQuizzes(ch.quizzes); learnIndex = 0; learnResults = {}; learnAddedAccepted = []; }
       learnShowingResult = false;
+      learnLang = 'en'; // Always default to English on start
+      setLearnLang('en');
       document.getElementById('learn-overlay').classList.remove('hidden');
       renderLearnCard();
     }
@@ -689,7 +1043,7 @@
 
       if (learnIndex >= learnQueue.length) {
         const vals = Object.values(learnResults), c = vals.filter(v => v === 'correct').length, wrongItems = learnQueue.filter((_, i) => learnResults[i] === 'wrong');
-        const addedHtml = learnAddedAccepted.length ? `<div class="mt-4 text-left bg-[#1a1842] border border-[#3f4a7a] rounded-xl p-4 text-xs space-y-1"><div class="font-bold text-emerald-300">✓ คำตอบที่บันทึกเพิ่ม (กดฉันเขียนถูกแล้ว):</div>${learnAddedAccepted.map(t => `<div class="text-slate-200">• ${t}</div>`).join('')}</div>` : '';
+        const addedHtml = learnAddedAccepted.length ? `<div class="mt-4 text-left bg-[#1a1842] border border-[#3f4a7a] rounded-xl p-4 text-xs space-y-1"><div class="font-bold text-emerald-300">✓ คำตอบที่บันทึกเพิ่ม:</div>${learnAddedAccepted.map(t => `<div class="text-slate-200">• ${t}</div>`).join('')}</div>` : '';
         document.getElementById('learn-question-text').innerHTML = `<div class="text-center space-y-3 py-6"><div class="text-5xl">🎉</div><div class="text-2xl font-bold text-white">สรุปผลการทบทวน!</div><div class="flex justify-center gap-6 text-lg pt-2"><span class="text-emerald-400 font-bold">✓ ถูก: ${c}</span><span class="text-red-400 font-bold">✗ ผิด/ข้าม: ${wrongItems.length}</span><span class="text-slate-300">ทั้งหมด: ${learnQueue.length}</span></div>${addedHtml}<div class="flex flex-wrap justify-center gap-3 pt-4"><button onclick="openLearnMode('fresh')" class="px-5 py-2.5 bg-[#4255ff] hover:bg-[#5264ff] text-white rounded-full text-sm font-bold">🔄 ทบทวนอีกครั้ง</button>${wrongItems.length ? `<button onclick="retryWrongOnly()" class="px-5 py-2.5 bg-red-600 hover:bg-red-500 text-white rounded-full text-sm font-bold">🎯 ทบทวนเฉพาะข้อที่ผิด (${wrongItems.length})</button>` : ''}</div></div>`;
         document.getElementById('learn-bottom-area').classList.add('hidden'); document.getElementById('learn-status-pill').classList.add('hidden'); return;
       }
@@ -701,7 +1055,8 @@
       sb.className = qObj?.starred ? "px-2.5 py-1.5 rounded-lg bg-yellow-600 text-white text-[11px] font-medium flex items-center gap-1 transition" : "px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[11px] font-medium flex items-center gap-1 transition";
       wb.className = qObj?.frequentWrong ? "px-2.5 py-1.5 rounded-lg bg-red-600 text-white text-[11px] font-medium flex items-center gap-1 transition" : "px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[11px] font-medium flex items-center gap-1 transition";
       if (qObj && qObj.image && qObj.imagePos !== 'answer') { qImg.src = qObj.image; qImg.classList.remove('hidden'); }
-      document.getElementById('learn-question-text').textContent = item.prompt;
+      const pa = qObj ? getPromptAndAnswer(qObj, item.bidx, learnLang) : { prompt: '(ถูกลบแล้ว)', answer: '' };
+      document.getElementById('learn-question-text').textContent = pa.prompt;
       const inp = document.getElementById('learn-answer-input'); inp.value = ''; inp.disabled = false; inp.style.borderColor = '#586380';
       document.getElementById('learn-feedback').classList.add('hidden');
       document.getElementById('learn-skip-btn').classList.remove('hidden');
@@ -719,10 +1074,25 @@
     function toggleLearnWarn() { const it = learnQueue[learnIndex]; if (!it) return; const q = getActive().quizzes.find(x => x.id === it.qid); q.frequentWrong = !q.frequentWrong; syncToServer(); const wb = document.getElementById('learn-warn-btn'); wb.className = q.frequentWrong ? "px-2.5 py-1.5 rounded-lg bg-red-600 text-white text-[11px] font-medium flex items-center gap-1 transition" : "px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[11px] font-medium flex items-center gap-1 transition"; }
     function toggleLearnMemoBox() { const box = document.getElementById('learn-memo-box'), s = box.classList.contains('hidden'); box.classList.toggle('hidden', !s); if (s && learnQueue[learnIndex]) { const q = getActive().quizzes.find(x => x.id === learnQueue[learnIndex].qid); document.getElementById('learn-memo-input').value = q?.memo || ''; document.getElementById('learn-memo-input').focus(); } }
     function saveLearnMemo() { const q = getActive().quizzes.find(x => x.id === learnQueue[learnIndex].qid); q.memo = document.getElementById('learn-memo-input').value.trim(); syncToServer(); document.getElementById('learn-memo-box').classList.add('hidden'); if (learnShowingResult && q.memo) { document.getElementById('learn-shown-memo-text').textContent = q.memo; document.getElementById('learn-shown-memo').classList.remove('hidden'); } else if (!q.memo) { document.getElementById('learn-shown-memo').classList.add('hidden'); } }
-    function toggleLearnEditBox() { const box = document.getElementById('learn-edit-box'), s = box.classList.contains('hidden'); box.classList.toggle('hidden', !s); if (s && learnQueue[learnIndex]) { const q = getActive().quizzes.find(x => x.id === learnQueue[learnIndex].qid); document.getElementById('learn-edit-input').value = q?.text || ''; } }
-    function saveLearnQuestionEdit() { const it = learnQueue[learnIndex], q = getActive().quizzes.find(x => x.id === it.qid), nt = document.getElementById('learn-edit-input').value.trim(); if (!nt || !nt.includes('[') || !nt.includes(']')) return alert('กรุณาครอบคำตอบด้วย [เฉลย]'); q.text = nt; const m = [...nt.matchAll(/\[([^\]]+)\]/g)][it.bidx] || [...nt.matchAll(/\[([^\]]+)\]/g)][0]; if (m) { it.prompt = nt.replace(m[0], ' __________ ').replace(/\[([^\]]+)\]/g, '$1'); it.answer = m[1]; } syncToServer(); document.getElementById('learn-edit-box').classList.add('hidden'); renderLearnCard(); }
+    function toggleLearnEditBox() {
+      const box = document.getElementById('learn-edit-box'), s = box.classList.contains('hidden');
+      box.classList.toggle('hidden', !s);
+      if (s && learnQueue[learnIndex]) {
+        const q = getActive().quizzes.find(x => x.id === learnQueue[learnIndex].qid);
+        document.getElementById('learn-edit-input-en').value = q?.textEn || '';
+        document.getElementById('learn-edit-input-th').value = q?.text || '';
+      }
+    }
+    function saveLearnQuestionEdit() {
+      const it = learnQueue[learnIndex], q = getActive().quizzes.find(x => x.id === it.qid);
+      const tEn = document.getElementById('learn-edit-input-en').value.trim();
+      const tTh = document.getElementById('learn-edit-input-th').value.trim();
+      if (!tEn && !tTh) return alert('กรุณากรอกอย่างน้อย 1 ภาษา');
+      q.textEn = tEn; q.text = tTh || tEn;
+      syncToServer(); document.getElementById('learn-edit-box').classList.add('hidden'); renderLearnCard();
+    }
 
-    // Global Keyboard Shortcuts (Enter ไปต่อ + Q/W/E/R/T เฉพาะหลังเฉลยแล้วเท่านั้น!)
+    // Global Keyboard Shortcuts
     document.addEventListener('keydown', (e) => {
       if (document.getElementById('learn-overlay').classList.contains('hidden')) return;
       if (!document.getElementById('quiz-img-modal').classList.contains('hidden')) return;
@@ -737,17 +1107,13 @@
         return;
       }
 
-      // ปุ่มลัดทำงานเฉพาะหลังเฉลยแล้วเท่านั้น!
       if (learnShowingResult) {
         const k = e.key.toLowerCase();
         if (k === 'q') { e.preventDefault(); prevLearnCard(); }
         else if (k === 'w') { e.preventDefault(); toggleLearnStar(); }
         else if (k === 'e') { e.preventDefault(); toggleLearnWarn(); }
         else if (k === 'r') { e.preventDefault(); toggleLearnMemoBox(); }
-        else if (k === 't') {
-          const btn = document.getElementById('learn-mark-correct-btn');
-          if (btn) { e.preventDefault(); btn.click(); }
-        }
+        else if (k === 't') { const btn = document.getElementById('learn-mark-correct-btn'); if (btn) { e.preventDefault(); btn.click(); } }
       }
     });
 
@@ -756,26 +1122,28 @@
     function submitLearnAnswer(isSkip) {
       const item = learnQueue[learnIndex], inp = document.getElementById('learn-answer-input'), fb = document.getElementById('learn-feedback'), actual = inp.value;
       const q = getActive().quizzes.find(x => x.id === item.qid), acc = (q && q.accepted && q.accepted[item.bidx]) ? q.accepted[item.bidx] : [];
+      const curAnswer = getPromptAndAnswer(q, item.bidx, learnLang).answer;
+      const altAnswer = getPromptAndAnswer(q, item.bidx, learnLang === 'en' ? 'th' : 'en').answer;
       inp.disabled = true; fb.classList.remove('hidden'); learnShowingResult = true;
       document.getElementById('learn-skip-btn').classList.add('hidden');
       document.getElementById('learn-action-btn').textContent = 'Continue (Enter)';
 
-      // Show Memo always in answer view if exists
       if (q && q.memo) { document.getElementById('learn-shown-memo-text').textContent = q.memo; document.getElementById('learn-shown-memo').classList.remove('hidden'); }
       if (q && q.image && q.imagePos === 'answer') { const aImg = document.getElementById('learn-answer-img'); aImg.src = q.image; aImg.classList.remove('hidden'); }
 
       if (isSkip) {
         learnResults[learnIndex] = 'wrong'; inp.style.borderColor = '#ef4444';
         fb.className = "rounded-xl p-4 text-sm sm:text-base bg-red-950/60 border border-red-600 text-red-200";
-        fb.innerHTML = `<div class="font-bold">ข้าม / ไม่รู้</div><div class="mt-0.5">เฉลย: <strong class="text-white">${item.answer}</strong></div>`;
+        fb.innerHTML = `<div class="font-bold">ข้าม / ไม่รู้</div><div class="mt-0.5">เฉลย: <strong class="text-white">${curAnswer}</strong></div>`;
       } else {
-        const ok = normalize(actual) === normalize(item.answer) || acc.includes(normalize(actual));
+        const normAct = normalize(actual);
+        const ok = normAct === normalize(curAnswer) || (altAnswer && normAct === normalize(altAnswer)) || acc.includes(normAct);
         if (ok) { learnResults[learnIndex] = 'correct'; inp.style.borderColor = '#10b981'; fb.className = "rounded-xl p-4 text-sm sm:text-base bg-emerald-950/60 border border-emerald-600 text-emerald-200"; fb.innerHTML = `<div class="font-bold">✓ ถูกต้อง!</div>`; }
         else {
           learnResults[learnIndex] = 'wrong'; inp.style.borderColor = '#ef4444';
           const sf = actual.replace(/'/g,"\\'").replace(/"/g,'&quot;');
           fb.className = "rounded-xl p-4 text-sm sm:text-base bg-red-950/60 border border-red-600 text-red-200 flex flex-wrap items-center justify-between gap-2";
-          fb.innerHTML = `<div><div class="font-bold">✗ ยังไม่ถูก</div><div class="mt-0.5">เฉลย: <strong class="text-white">${item.answer}</strong></div></div>
+          fb.innerHTML = `<div><div class="font-bold">✗ ยังไม่ถูก</div><div class="mt-0.5">เฉลย: <strong class="text-white">${curAnswer}</strong></div></div>
             <button id="learn-mark-correct-btn" onclick="learnMarkCorrect('${sf}')" class="px-3 py-1 bg-zinc-800 hover:bg-emerald-800 text-emerald-300 border border-emerald-600 rounded-lg text-xs font-medium">✓ ฉันเขียนถูกแล้ว [T]</button>`;
         }
       }
@@ -784,9 +1152,10 @@
 
     function learnMarkCorrect(userAns) {
       const item = learnQueue[learnIndex], q = getActive().quizzes.find(x => x.id === item.qid);
+      const curAnswer = getPromptAndAnswer(q, item.bidx, learnLang).answer;
       if (!q.accepted) q.accepted = {}; if (!q.accepted[item.bidx]) q.accepted[item.bidx] = [];
       const n = normalize(userAns); if (!q.accepted[item.bidx].includes(n)) { q.accepted[item.bidx].push(n); syncToServer(); }
-      learnResults[learnIndex] = 'correct'; learnAddedAccepted.push(`"${userAns}" (เฉลยหลัก: ${item.answer})`);
+      learnResults[learnIndex] = 'correct'; learnAddedAccepted.push(`"${userAns}" (เฉลยหลัก: ${curAnswer})`);
       document.getElementById('learn-answer-input').style.borderColor = '#10b981';
       const fb = document.getElementById('learn-feedback');
       fb.className = "rounded-xl p-4 text-sm sm:text-base bg-emerald-950/60 border border-emerald-600 text-emerald-200";
