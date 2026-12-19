@@ -9,6 +9,8 @@
   <!-- Firebase Compat SDKs -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <!-- PDF.js for PDF rendering -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
     body { font-family: 'Sarabun', sans-serif; background-color: #000000; color: #f4f4f5; }
     .active-ch { background-color: #27272a; font-weight: 700; color: #ffffff; border-left: 3px solid #60a5fa; }
@@ -48,17 +50,75 @@
     #draw-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 15; pointer-events: none; border-radius: 0.75rem; }
     #draw-canvas.drawing-enabled { pointer-events: auto; touch-action: none; cursor: crosshair; }
     .draw-tool-active { background-color: #2563eb !important; color: #ffffff !important; border-color: #60a5fa !important; }
+
+    /* Sidebar collapse on desktop & mobile */
+    #sidebar.sidebar-collapsed { display: none !important; }
+
+    /* PDF Overlay Sticky Boxes */
+    #pdf-stage { position: relative; display: inline-block; margin: 0 auto; box-shadow: 0 10px 35px rgba(0,0,0,0.6); }
+    .pdf-note-box {
+      position: absolute;
+      min-width: 140px;
+      min-height: 48px;
+      background-color: #000000;
+      color: #f4f4f5;
+      border: 1px solid #3f3f46;
+      border-radius: 0.5rem;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.75);
+      resize: both;
+      overflow: hidden;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+    }
+    .pdf-note-box:hover, .pdf-note-box:focus-within { border-color: #60a5fa; }
+    .pdf-note-handle {
+      background: #18181b;
+      border-bottom: 1px solid #27272a;
+      padding: 3px 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: move;
+      touch-action: none;
+      user-select: none;
+      font-size: 10px;
+      color: #a1a1aa;
+    }
+    .pdf-note-content {
+      padding: 8px 10px;
+      font-size: 13px;
+      line-height: 1.55;
+      outline: none;
+      flex: 1;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+    .pdf-img-box {
+      position: absolute;
+      border: 1px solid #3f3f46;
+      border-radius: 0.5rem;
+      overflow: hidden;
+      resize: both;
+      z-index: 20;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.75);
+      background: #000;
+    }
+    .pdf-img-box:hover { border-color: #60a5fa; }
+    .pdf-img-box img { width: 100%; height: auto; display: block; pointer-events: none; }
   </style>
 </head>
 <body class="h-screen flex flex-col overflow-hidden bg-black text-zinc-100">
 
   <input type="file" id="img-upload-input" accept="image/*" class="hidden" onchange="handleImageUpload(event)">
   <input type="file" id="quiz-img-upload-input" accept="image/*" class="hidden" onchange="handleQuizImageUpload(event)">
+  <input type="file" id="pdf-upload-input" accept="application/pdf" class="hidden" onchange="handlePdfUpload(event)">
+  <input type="file" id="pdf-overlay-img-input" accept="image/*" class="hidden" onchange="handlePdfOverlayImgUpload(event)">
 
   <!-- Top Bar -->
   <header class="bg-zinc-950 border-b border-zinc-800 px-4 py-3 flex items-center justify-between shrink-0 z-40">
-    <div class="flex items-center gap-3">
-      <button onclick="toggleSidebar()" class="md:hidden px-2.5 py-1 rounded bg-zinc-800 text-sm">☰ บทเรียน</button>
+    <div class="flex items-center gap-2.5">
+      <button onclick="toggleSidebar()" class="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs sm:text-sm transition" title="ย่อ/ขยายแถบรายวิชา">☰ รายวิชา</button>
       <h1 class="text-base sm:text-lg font-bold tracking-wide text-white">📓 สมุดจด Blurting</h1>
       <span id="save-status" class="text-xs text-zinc-400 hidden sm:inline">กำลังเชื่อมต่อ Cloud...</span>
     </div>
@@ -75,7 +135,10 @@
     <aside id="sidebar" class="w-64 sm:w-72 bg-zinc-950 border-r border-zinc-800 flex flex-col shrink-0 z-30 absolute md:static inset-y-0 left-0 transform -translate-x-full md:translate-x-0 transition-transform duration-200">
       <div class="p-3 border-b border-zinc-800 flex items-center justify-between gap-2">
         <span class="text-xs font-bold uppercase tracking-wider text-zinc-400">รายวิชา / บทเรียน</span>
-        <button onclick="addFolder()" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-500 text-white text-xs rounded font-medium transition">+ รายวิชา</button>
+        <div class="flex items-center gap-1">
+          <button onclick="addFolder()" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-500 text-white text-xs rounded font-medium transition">+ รายวิชา</button>
+          <button onclick="toggleSidebar()" class="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs rounded transition" title="ย่อแถบด้านซ้าย">«</button>
+        </div>
       </div>
       <div id="folder-tree" class="flex-1 overflow-y-auto p-2 space-y-2"></div>
     </aside>
@@ -89,6 +152,7 @@
         <div class="flex items-center gap-2 shrink-0">
           <div class="flex bg-zinc-900 border border-zinc-800 p-0.5 rounded-lg text-sm">
             <button id="tab-btn-note" onclick="switchMode('note')" class="px-3 py-1 rounded-md bg-zinc-700 text-white font-semibold transition">📝 สมุดจด</button>
+            <button id="tab-btn-pdf" onclick="switchMode('pdf')" class="px-3 py-1 rounded-md text-zinc-400 hover:text-white transition">📄 PDF</button>
             <button id="tab-btn-quiz" onclick="switchMode('quiz')" class="px-3 py-1 rounded-md text-zinc-400 hover:text-white transition">✍️ ฝึกทบทวน (<span id="quiz-count">0</span>)</button>
           </div>
           <button onclick="deleteCurrentChapter()" class="px-2 py-1 text-xs text-red-400 hover:bg-red-950 rounded transition">🗑️</button>
@@ -131,12 +195,36 @@
         </div>
       </div>
 
+      <!-- Sticky Toolbar (PDF) -->
+      <div id="sticky-pdf-toolbar" class="hidden bg-zinc-950/95 backdrop-blur border-b border-zinc-800 px-4 sm:px-8 py-2 shrink-0 z-20">
+        <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button onclick="document.getElementById('pdf-upload-input').click()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold transition">📤 อัปโหลด PDF</button>
+            <div class="flex items-center bg-zinc-900 border border-zinc-700 rounded overflow-hidden">
+              <button onclick="changePdfPage(-1)" class="px-2 py-1 hover:bg-zinc-700 text-zinc-200">◀</button>
+              <span class="px-2.5 py-1 text-zinc-200 border-x border-zinc-700">หน้า <span id="pdf-page-num">0</span> / <span id="pdf-page-count">0</span></span>
+              <button onclick="changePdfPage(1)" class="px-2 py-1 hover:bg-zinc-700 text-zinc-200">▶</button>
+            </div>
+            <div class="flex items-center bg-zinc-900 border border-zinc-700 rounded overflow-hidden">
+              <button onclick="changePdfScale(-0.15)" class="px-2 py-1 hover:bg-zinc-700 text-zinc-200">−</button>
+              <span id="pdf-zoom-label" class="px-2 py-1 text-zinc-300 border-x border-zinc-700">120%</span>
+              <button onclick="changePdfScale(0.15)" class="px-2 py-1 hover:bg-zinc-700 text-zinc-200">+</button>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button onclick="addPdfNoteBox()" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-yellow-200 border border-yellow-700/60 font-medium">+ แปะกล่องโน้ตดำ</button>
+            <button onclick="document.getElementById('pdf-overlay-img-input').click()" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-600 font-medium">+ แปะรูป</button>
+            <button onclick="savePdfAnnotations()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">💾 บันทึก</button>
+          </div>
+        </div>
+      </div>
+
       <!-- Content Area -->
       <div class="flex-1 overflow-y-auto p-4 sm:p-8" id="scroll-container">
-        <div class="max-w-4xl mx-auto">
+        <div class="max-w-5xl mx-auto">
 
           <!-- MODE 1: NOTE -->
-          <div id="mode-note" class="space-y-3">
+          <div id="mode-note" class="space-y-3 max-w-4xl mx-auto">
             <p class="text-[11px] text-zinc-500">💡 บน iPad: คลุมข้อความเพื่อเปิดแถบไฮไลท์อัตโนมัติ • กด <strong>🖊️ ปากกา / 🖍️ ไฮไลท์</strong> เพื่อใช้ Apple Pencil วาดจดทับสมุดได้เลย (กดซ้ำเพื่อปิดโหมดวาด)</p>
             <div id="note-wrapper">
               <div id="note-view" contenteditable="false" class="bg-black border border-zinc-800/80 rounded-xl p-5 sm:p-8 min-h-[60vh] note-render relative" style="font-size: 100%;"></div>
@@ -145,8 +233,25 @@
             <textarea id="note-editor" class="hidden w-full bg-zinc-950 border border-zinc-700 rounded-xl p-5 sm:p-8 min-h-[65vh] outline-none focus:border-blue-500 text-zinc-100 leading-relaxed font-mono text-sm" placeholder="วาง Markdown หรือ LaTeX ดิบที่นี่..."></textarea>
           </div>
 
-          <!-- MODE 2: PRACTICE / QUIZ -->
-          <div id="mode-quiz" class="hidden space-y-5">
+          <!-- MODE 2: PDF VIEWER & OVERLAY NOTES -->
+          <div id="mode-pdf" class="hidden space-y-3 text-center">
+            <div id="pdf-empty-state" class="bg-zinc-950 border border-dashed border-zinc-700 rounded-2xl p-12 text-center space-y-3 max-w-xl mx-auto mt-6">
+              <div class="text-5xl">📄</div>
+              <h3 class="text-base font-bold text-white">ยังไม่มีไฟล์ PDF ในบทนี้</h3>
+              <p class="text-xs text-zinc-400">อัปโหลดไฟล์ PDF เพื่อเปิดอ่าน และแปะกล่องข้อความพื้นหลังสีดำ (ไฮไลท์สีได้) หรือแปะรูปภาพเสริมทับลงบนหน้า PDF ได้ทันที</p>
+              <button onclick="document.getElementById('pdf-upload-input').click()" class="px-5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold rounded-xl transition">📤 เลือกไฟล์ PDF</button>
+            </div>
+            <div id="pdf-viewer-container" class="hidden overflow-x-auto pb-12">
+              <p class="text-[11px] text-zinc-500 mb-2">💡 กด <strong>+ แปะกล่องโน้ตดำ</strong> หรือ <strong>+ แปะรูป</strong> • ลากที่แถบด้านบนเพื่อย้ายตำแหน่ง • คลุมข้อความในกล่องโน้ตเพื่อไฮไลท์สีได้ • ลากมุมขวาล่างเพื่อปรับขนาด</p>
+              <div id="pdf-stage">
+                <canvas id="pdf-canvas" class="block bg-white rounded"></canvas>
+                <div id="pdf-annotations-layer" class="absolute inset-0 pointer-events-none"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- MODE 3: PRACTICE / QUIZ -->
+          <div id="mode-quiz" class="hidden space-y-5 max-w-4xl mx-auto">
             <div class="bg-[#0a092d] border border-[#2e3856] rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h3 class="text-base font-bold text-white">🎯 โหมดทบทวนทีละข้อ (Learn Mode)</h3>
@@ -212,7 +317,7 @@
     </main>
   </div>
 
-  <!-- Floating Highlight Menu (for iPad Touch Selection & Mouse) -->
+  <!-- Floating Highlight Menu (for Note & PDF Black Note Boxes) -->
   <div id="context-menu" class="hidden fixed z-50 bg-zinc-900 border border-zinc-600 rounded-xl shadow-2xl p-1.5 text-xs flex items-center gap-1">
     <div id="ctx-highlight-group" class="flex items-center gap-1">
       <button onmousedown="event.preventDefault()" onclick="applyHighlight('hl-yellow'); hideContextMenu()" class="px-2.5 py-1.5 rounded-lg bg-yellow-900/90 hover:bg-yellow-700 text-yellow-200 font-medium">เหลือง</button>
@@ -228,13 +333,11 @@
 
   <!-- ==================== FULLSCREEN LEARN MODE OVERLAY ==================== -->
   <div id="learn-overlay" class="hidden fixed inset-0 z-50 learn-bg flex flex-col">
-    <!-- Top Header -->
     <div class="px-4 sm:px-6 py-3 flex items-center justify-between gap-2 shrink-0 border-b border-white/10">
       <div class="flex items-center gap-2 text-white font-bold text-lg">
         <span class="text-blue-400">◎</span> <span>Learn</span>
       </div>
       <div class="flex items-center gap-2">
-        <!-- Language Switcher (Instant Toggle, Same Score & Index) -->
         <div class="flex bg-[#1a1842] border border-[#3f4a7a] p-0.5 rounded-lg text-xs">
           <button id="learn-lang-en" onclick="setLearnLang('en')" class="px-3 py-1 rounded-md bg-blue-600 text-white font-bold transition">🇬🇧 EN</button>
           <button id="learn-lang-th" onclick="setLearnLang('th')" class="px-3 py-1 rounded-md text-slate-300 hover:text-white transition">🇹🇭 TH</button>
@@ -243,7 +346,6 @@
       </div>
     </div>
 
-    <!-- Progress Bar (Green + Red Stacked) -->
     <div class="px-6 pt-3 max-w-4xl w-full mx-auto flex items-center gap-3 shrink-0">
       <span id="learn-done-badge" class="w-8 h-8 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center shrink-0">0</span>
       <div class="flex-1 h-3 bg-[#2e3856] rounded-full overflow-hidden flex">
@@ -254,9 +356,7 @@
       <span id="learn-total-badge" class="w-8 h-8 rounded-full bg-[#2e3856] text-slate-300 text-xs font-bold flex items-center justify-center shrink-0">0</span>
     </div>
 
-    <!-- Main Body -->
     <div class="flex-1 flex flex-col justify-between max-w-4xl w-full mx-auto px-6 py-4 overflow-y-auto">
-      <!-- Pop-down Memo Box -->
       <div id="learn-memo-box" class="hidden mb-3 bg-[#1a1842] border border-[#3f4a7a] rounded-xl p-4 space-y-2">
         <div class="flex justify-between items-center text-xs font-bold text-slate-200">
           <span>📝 โน้ต / เทคนิคจำของข้อนี้</span>
@@ -268,7 +368,6 @@
         </div>
       </div>
 
-      <!-- Pop-down Edit Box (Both EN & TH) -->
       <div id="learn-edit-box" class="hidden mb-3 bg-[#1a1842] border border-[#3f4a7a] rounded-xl p-4 space-y-2">
         <div class="flex justify-between items-center text-xs font-bold text-slate-200">
           <span>⚙️ แก้ไขคำถาม / [เฉลย] ของการ์ดนี้</span>
@@ -289,51 +388,34 @@
         </div>
       </div>
 
-      <!-- Question Area -->
       <div id="learn-card-stage" class="my-auto space-y-4">
         <div class="text-xs font-semibold tracking-wider text-slate-400 uppercase flex items-center gap-2">
           <span id="learn-lang-indicator">Definition (EN)</span>
           <span id="learn-status-pill" class="hidden text-[10px] px-2 py-0.5 rounded-full"></span>
         </div>
-        <img id="learn-question-img" src="" onclick="openLightbox(this.src)" class="hidden max-h-60 mx-auto rounded-xl border border-[#2e3856] object-contain cursor-zoom-in hover:opacity-90 transition" title="คลิกเพื่อดูรูปขนาดใหญ่">
+        <img id="learn-question-img" src="" onclick="openLightbox(this.src)" class="hidden max-h-60 mx-auto rounded-xl border border-[#2e3856] object-contain cursor-zoom-in hover:opacity-90 transition">
         <div id="learn-question-text" class="text-xl sm:text-2xl md:text-3xl font-normal text-white leading-relaxed"></div>
       </div>
 
-      <!-- Bottom Input Area -->
       <div id="learn-bottom-area" class="space-y-3 pt-4">
         <div id="learn-feedback" class="hidden rounded-xl p-4 text-sm sm:text-base space-y-2"></div>
-
-        <!-- Always-shown Memo box in Answer view if exists -->
         <div id="learn-shown-memo" class="hidden rounded-xl p-3.5 bg-[#1a1842] border border-[#3f4a7a] flex items-start justify-between gap-3 text-sm text-slate-200">
           <div><span class="font-bold text-blue-300">📝 โน้ต/เทคนิคจำ:</span> <span id="learn-shown-memo-text"></span></div>
           <button onclick="toggleLearnMemoBox()" class="shrink-0 px-2.5 py-1 bg-white/10 hover:bg-white/20 text-xs rounded-lg text-slate-200">✏️ แก้ไข</button>
         </div>
-
-        <img id="learn-answer-img" src="" onclick="openLightbox(this.src)" class="hidden max-h-60 mx-auto rounded-xl border border-[#2e3856] object-contain cursor-zoom-in hover:opacity-90 transition" title="คลิกเพื่อดูรูปขนาดใหญ่">
-
+        <img id="learn-answer-img" src="" onclick="openLightbox(this.src)" class="hidden max-h-60 mx-auto rounded-xl border border-[#2e3856] object-contain cursor-zoom-in hover:opacity-90 transition">
         <label class="block text-xs font-semibold text-slate-300">Your answer</label>
         <input id="learn-answer-input" type="text" placeholder="Type the answer" autocomplete="off"
           class="learn-input w-full px-4 py-3.5 rounded-xl text-white text-base sm:text-lg placeholder-slate-500">
-
-        <!-- Bottom Action Bar -->
         <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <button onclick="prevLearnCard()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-medium flex items-center gap-1 transition">
-              <span>← ย้อนดู</span><span class="text-slate-400 font-bold">[Q]</span>
-            </button>
-            <button id="learn-star-btn" onclick="toggleLearnStar()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[11px] font-medium flex items-center gap-1 transition">
-              <span>☆ ดาว</span><span class="text-slate-400 font-bold">[W]</span>
-            </button>
-            <button id="learn-warn-btn" onclick="toggleLearnWarn()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[11px] font-medium flex items-center gap-1 transition">
-              <span>! ผิดบ่อย</span><span class="text-slate-400 font-bold">[E]</span>
-            </button>
-            <button onclick="toggleLearnMemoBox()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-medium flex items-center gap-1 transition">
-              <span>📝 โน้ต</span><span class="text-slate-400 font-bold">[R]</span>
-            </button>
+            <button onclick="prevLearnCard()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-medium flex items-center gap-1 transition"><span>← ย้อนดู</span><span class="text-slate-400 font-bold">[Q]</span></button>
+            <button id="learn-star-btn" onclick="toggleLearnStar()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[11px] font-medium flex items-center gap-1 transition"><span>☆ ดาว</span><span class="text-slate-400 font-bold">[W]</span></button>
+            <button id="learn-warn-btn" onclick="toggleLearnWarn()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[11px] font-medium flex items-center gap-1 transition"><span>! ผิดบ่อย</span><span class="text-slate-400 font-bold">[E]</span></button>
+            <button onclick="toggleLearnMemoBox()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-medium flex items-center gap-1 transition"><span>📝 โน้ต</span><span class="text-slate-400 font-bold">[R]</span></button>
             <button onclick="openQuizImageModal(learnQueue[learnIndex]?.qid)" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-medium transition">🖼️ รูป</button>
             <button onclick="toggleLearnEditBox()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-medium transition">⚙️ แก้ไข</button>
           </div>
-
           <div class="flex items-center gap-3">
             <button id="learn-skip-btn" onclick="submitLearnAnswer(true)" class="text-sm font-semibold text-[#a8b1ff] hover:text-white transition">Don't know?</button>
             <button id="learn-action-btn" onclick="handleLearnButtonClick()" class="px-6 py-2.5 rounded-full bg-[#4255ff] hover:bg-[#5264ff] text-white font-semibold text-sm transition">Answer</button>
@@ -382,6 +464,40 @@
   </div>
 
   <script>
+    // PDF.js worker
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    // ---------- IndexedDB helper for large PDF binary files ----------
+    const pdfDbName = 'blurting_pdf_store';
+    function openPdfDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(pdfDbName, 1);
+        req.onupgradeneeded = () => req.result.createObjectStore('pdfs');
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    async function savePdfBinary(chId, arrayBuffer) {
+      const idb = await openPdfDB();
+      return new Promise((resolve, reject) => {
+        const tx = idb.transaction('pdfs', 'readwrite');
+        tx.objectStore('pdfs').put(arrayBuffer, chId);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+    async function loadPdfBinary(chId) {
+      const idb = await openPdfDB();
+      return new Promise((resolve, reject) => {
+        const tx = idb.transaction('pdfs', 'readonly');
+        const req = tx.objectStore('pdfs').get(chId);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
     // ---------- Firebase Config & Initialization ----------
     const firebaseConfig = {
       apiKey: "AIzaSyBxjCwAGlvT6gejY5-4YiFNtMUPoIq0aGQ",
@@ -401,22 +517,23 @@
     let chapters = [];
     let folders = [];
     let activeId = null;
+    let currentMode = 'note';
     let targetNodeForImage = null;
     let undoStack = [], redoStack = [], draggedImgWrapper = null, currentZoom = 100, isDirectEditing = false;
 
     // Learn Mode State
     let learnQueue = [], learnIndex = 0, learnResults = {}, learnAddedAccepted = [], learnShowingResult = false;
-    let learnLang = 'en'; // Default is English ('en')
+    let learnLang = 'en';
     let learnModalQuizId = null, tempQuizImgSrc = '';
 
     // Selection State for Bulk Actions
     let selectedQuizIds = new Set();
 
-    // Drawing Canvas State (iPad / Apple Pencil)
-    let drawTool = null; // null | 'pen' | 'highlighter' | 'eraser'
-    let drawColor = '#facc15';
-    let isDrawing = false;
-    let lastX = 0, lastY = 0;
+    // Drawing Canvas State
+    let drawTool = null, drawColor = '#facc15', isDrawing = false, lastX = 0, lastY = 0;
+
+    // PDF Viewer State
+    let pdfDoc = null, pdfPageNum = 1, pdfScale = 1.2;
 
     function applyData(data) {
       if (Array.isArray(data)) {
@@ -447,7 +564,7 @@
           const saved = localStorage.getItem('blurting_notebook_data');
           const initialData = saved ? JSON.parse(saved) : {
             folders: [{ id: 'f_default', name: 'ทั่วไป (General)', collapsed: false }],
-            chapters: [{ id: 'ch_welcome', folderId: 'f_default', title: 'บทเรียนแรก', content: '# ยินดีต้อนรับสู่สมุดจด Blurting\nกดปุ่ม **แก้ไข** เพื่อเริ่มจดได้ทันที', renderedHtml: '', drawingData: '', quizzes: [] }]
+            chapters: [{ id: 'ch_welcome', folderId: 'f_default', title: 'บทเรียนแรก', content: '# ยินดีต้อนรับสู่สมุดจด Blurting\nกดปุ่ม **แก้ไข** เพื่อเริ่มจดได้ทันที', renderedHtml: '', drawingData: '', pdfAnnotations: {}, quizzes: [] }]
           };
           applyData(initialData);
           await docRef.set(initialData);
@@ -458,7 +575,7 @@
         const saved = localStorage.getItem('blurting_notebook_data');
         const fallbackData = saved ? JSON.parse(saved) : {
           folders: [{ id: 'f_default', name: 'ทั่วไป (General)', collapsed: false }],
-          chapters: [{ id: 'ch_welcome', folderId: 'f_default', title: 'บทเรียนแรก', content: '# ยินดีต้อนรับสู่สมุดจด Blurting\nกดปุ่ม **แก้ไข** เพื่อเริ่มจดได้ทันที', renderedHtml: '', drawingData: '', quizzes: [] }]
+          chapters: [{ id: 'ch_welcome', folderId: 'f_default', title: 'บทเรียนแรก', content: '# ยินดีต้อนรับสู่สมุดจด Blurting\nกดปุ่ม **แก้ไข** เพื่อเริ่มจดได้ทันที', renderedHtml: '', drawingData: '', pdfAnnotations: {}, quizzes: [] }]
         };
         applyData(fallbackData);
         document.getElementById('save-status').textContent = 'ออฟไลน์ (บันทึกในเครื่อง) ⚠️';
@@ -482,7 +599,19 @@
     function openLightbox(src) { if (!src) return; document.getElementById('lightbox-img').src = src; document.getElementById('lightbox').classList.remove('hidden'); }
     function closeLightbox() { document.getElementById('lightbox').classList.add('hidden'); }
 
-    // Folders & Sidebar
+    // Folders & Collapsible Sidebar (Desktop & Mobile)
+    function toggleSidebar(forceState) {
+      const sb = document.getElementById('sidebar');
+      if (window.innerWidth < 768) {
+        if (forceState === false) sb.classList.add('-translate-x-full');
+        else sb.classList.toggle('-translate-x-full');
+      } else {
+        if (forceState === false) sb.classList.add('sidebar-collapsed');
+        else sb.classList.toggle('sidebar-collapsed');
+      }
+      setTimeout(() => resizeAndLoadCanvas(getActive()?.drawingData || ''), 150);
+    }
+
     function addFolder() {
       const name = prompt('ตั้งชื่อรายวิชาใหม่ เช่น GI System, Cardio, Anatomy:');
       if (!name || !name.trim()) return;
@@ -501,7 +630,7 @@
       syncToServer(); renderSidebar(); renderActiveChapter();
     }
     function addChapter(fid) {
-      const c = { id: 'ch_' + Date.now(), folderId: fid, title: `บทใหม่`, content: '', renderedHtml: '', drawingData: '', quizzes: [] };
+      const c = { id: 'ch_' + Date.now(), folderId: fid, title: `บทใหม่`, content: '', renderedHtml: '', drawingData: '', pdfAnnotations: {}, quizzes: [] };
       chapters.push(c); activeId = c.id;
       syncToServer(); renderSidebar(); renderActiveChapter();
     }
@@ -535,7 +664,6 @@
       renderSidebar(); renderActiveChapter();
       if (window.innerWidth < 768) toggleSidebar(false);
     }
-    function toggleSidebar(f) { const sb = document.getElementById('sidebar'); if (f === false) sb.classList.add('-translate-x-full'); else sb.classList.toggle('-translate-x-full'); }
     function getActive() { return chapters.find(c => c.id === activeId); }
     function renderActiveChapter() {
       const ch = getActive(); if (!ch) return;
@@ -549,26 +677,235 @@
       updateLearnResumeBanner(ch);
       renderQuizzes(ch);
       setTimeout(() => resizeAndLoadCanvas(ch.drawingData || ''), 50);
+      if (currentMode === 'pdf') loadChapterPdf(ch.id);
     }
     function renameChapter(t) { const ch = getActive(); if (!ch) return; ch.title = t; syncToServer(); renderSidebar(); }
     function deleteCurrentChapter() { if (chapters.length <= 1) return alert('ต้องเหลืออย่างน้อย 1 บทครับ'); if (!confirm('ต้องการลบบทนี้ใช่ไหม?')) return; chapters = chapters.filter(c => c.id !== activeId); activeId = chapters[0].id; syncToServer(); renderSidebar(); renderActiveChapter(); }
     function switchMode(m) {
+      currentMode = m;
       document.getElementById('mode-note').classList.toggle('hidden', m !== 'note');
+      document.getElementById('mode-pdf').classList.toggle('hidden', m !== 'pdf');
       document.getElementById('mode-quiz').classList.toggle('hidden', m !== 'quiz');
       document.getElementById('sticky-note-toolbar').classList.toggle('hidden', m !== 'note');
+      document.getElementById('sticky-pdf-toolbar').classList.toggle('hidden', m !== 'pdf');
       document.getElementById('tab-btn-note').className = m === 'note' ? "px-3 py-1 rounded-md bg-zinc-700 text-white font-semibold transition" : "px-3 py-1 rounded-md text-zinc-400 hover:text-white transition";
+      document.getElementById('tab-btn-pdf').className = m === 'pdf' ? "px-3 py-1 rounded-md bg-zinc-700 text-white font-semibold transition" : "px-3 py-1 rounded-md text-zinc-400 hover:text-white transition";
       document.getElementById('tab-btn-quiz').className = m === 'quiz' ? "px-3 py-1 rounded-md bg-zinc-700 text-white font-semibold transition" : "px-3 py-1 rounded-md text-zinc-400 hover:text-white transition";
       if (m === 'note') setTimeout(() => resizeAndLoadCanvas(getActive()?.drawingData || ''), 50);
+      if (m === 'pdf') loadChapterPdf(activeId);
+    }
+
+    // ---------- PDF Viewer & Overlay Black Note Boxes ----------
+    async function handlePdfUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const ch = getActive();
+      if (!ch) return;
+      const buffer = await file.arrayBuffer();
+      await savePdfBinary(ch.id, buffer);
+      e.target.value = '';
+      await loadChapterPdf(ch.id);
+    }
+
+    async function loadChapterPdf(chId) {
+      const emptyEl = document.getElementById('pdf-empty-state');
+      const viewEl = document.getElementById('pdf-viewer-container');
+      const buf = await loadPdfBinary(chId);
+      if (!buf) {
+        pdfDoc = null;
+        emptyEl.classList.remove('hidden');
+        viewEl.classList.add('hidden');
+        document.getElementById('pdf-page-num').textContent = '0';
+        document.getElementById('pdf-page-count').textContent = '0';
+        return;
+      }
+      emptyEl.classList.add('hidden');
+      viewEl.classList.remove('hidden');
+      pdfDoc = await pdfjsLib.getDocument({ data: buf.slice(0) }).promise;
+      pdfPageNum = 1;
+      document.getElementById('pdf-page-count').textContent = pdfDoc.numPages;
+      renderPdfPage(pdfPageNum);
+    }
+
+    async function renderPdfPage(num) {
+      if (!pdfDoc) return;
+      const page = await pdfDoc.getPage(num);
+      const viewport = page.getViewport({ scale: pdfScale });
+      const canvas = document.getElementById('pdf-canvas');
+      canvas.height = viewport.height;
+      canvas.width = viewport.width;
+      const stage = document.getElementById('pdf-stage');
+      stage.style.width = viewport.width + 'px';
+      stage.style.height = viewport.height + 'px';
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+      document.getElementById('pdf-page-num').textContent = num;
+      document.getElementById('pdf-zoom-label').textContent = Math.round(pdfScale * 100) + '%';
+      renderPdfAnnotations();
+    }
+
+    function changePdfPage(delta) {
+      if (!pdfDoc) return;
+      const target = pdfPageNum + delta;
+      if (target < 1 || target > pdfDoc.numPages) return;
+      savePdfAnnotations(false);
+      pdfPageNum = target;
+      renderPdfPage(pdfPageNum);
+    }
+    function changePdfScale(delta) {
+      if (!pdfDoc) return;
+      savePdfAnnotations(false);
+      pdfScale = Math.max(0.6, Math.min(2.4, +(pdfScale + delta).toFixed(2)));
+      renderPdfPage(pdfPageNum);
+    }
+
+    function getCurrentPageAnnotations() {
+      const ch = getActive();
+      if (!ch.pdfAnnotations) ch.pdfAnnotations = {};
+      if (!ch.pdfAnnotations[pdfPageNum]) ch.pdfAnnotations[pdfPageNum] = [];
+      return ch.pdfAnnotations[pdfPageNum];
+    }
+
+    function addPdfNoteBox() {
+      if (!pdfDoc) return alert('กรุณาอัปโหลดไฟล์ PDF ก่อนครับ');
+      const list = getCurrentPageAnnotations();
+      list.push({
+        id: 'pn_' + Date.now(),
+        type: 'text',
+        x: 40,
+        y: 60,
+        w: 280,
+        h: 120,
+        html: '• <strong>หัวข้อ:</strong> คลุมข้อความเพื่อไฮไลท์สีได้'
+      });
+      renderPdfAnnotations();
+      syncToServer();
+    }
+
+    function handlePdfOverlayImgUpload(e) {
+      if (!pdfDoc) { alert('กรุณาอัปโหลดไฟล์ PDF ก่อนครับ'); return; }
+      const file = e.target.files[0];
+      if (!file) return;
+      const r = new FileReader();
+      r.onload = ev => {
+        const list = getCurrentPageAnnotations();
+        list.push({
+          id: 'pi_' + Date.now(),
+          type: 'image',
+          x: 60,
+          y: 80,
+          w: 260,
+          h: null,
+          src: ev.target.result
+        });
+        renderPdfAnnotations();
+        syncToServer();
+        e.target.value = '';
+      };
+      r.readAsDataURL(file);
+    }
+
+    function deletePdfAnnotation(id) {
+      const ch = getActive();
+      if (!ch.pdfAnnotations || !ch.pdfAnnotations[pdfPageNum]) return;
+      ch.pdfAnnotations[pdfPageNum] = ch.pdfAnnotations[pdfPageNum].filter(a => a.id !== id);
+      renderPdfAnnotations();
+      syncToServer();
+    }
+
+    function savePdfAnnotations(showToast = true) {
+      const layer = document.getElementById('pdf-annotations-layer');
+      const ch = getActive();
+      if (!ch || !pdfDoc) return;
+      if (!ch.pdfAnnotations) ch.pdfAnnotations = {};
+      const updated = [];
+      layer.querySelectorAll('[data-ann-id]').forEach(el => {
+        const id = el.dataset.annId;
+        const type = el.dataset.annType;
+        const obj = {
+          id,
+          type,
+          x: parseFloat(el.style.left) || 20,
+          y: parseFloat(el.style.top) || 20,
+          w: el.offsetWidth,
+          h: el.offsetHeight
+        };
+        if (type === 'text') {
+          obj.html = el.querySelector('.pdf-note-content').innerHTML;
+        } else {
+          obj.src = el.querySelector('img').src;
+        }
+        updated.push(obj);
+      });
+      ch.pdfAnnotations[pdfPageNum] = updated;
+      syncToServer();
+      if (showToast) {
+        const st = document.getElementById('save-status');
+        st.textContent = 'บันทึกโน้ตบน PDF แล้ว ✓';
+      }
+    }
+
+    function renderPdfAnnotations() {
+      const layer = document.getElementById('pdf-annotations-layer');
+      layer.innerHTML = '';
+      const list = getCurrentPageAnnotations();
+      list.forEach(a => {
+        const box = document.createElement('div');
+        box.dataset.annId = a.id;
+        box.dataset.annType = a.type;
+        box.style.left = a.x + 'px';
+        box.style.top = a.y + 'px';
+        box.style.width = (a.w || 260) + 'px';
+        if (a.h) box.style.height = a.h + 'px';
+        box.style.pointerEvents = 'auto';
+
+        if (a.type === 'text') {
+          box.className = 'pdf-note-box';
+          box.innerHTML = `
+            <div class="pdf-note-handle">
+              <span>⋮⋮ โน้ตดำ (ลากย้าย)</span>
+              <button onclick="deletePdfAnnotation('${a.id}')" class="text-red-400 hover:text-red-300 px-1">✕</button>
+            </div>
+            <div class="pdf-note-content" contenteditable="true">${a.html || ''}</div>
+          `;
+        } else {
+          box.className = 'pdf-img-box';
+          box.innerHTML = `
+            <div class="pdf-note-handle">
+              <span>⋮⋮ รูปภาพ (ลากย้าย)</span>
+              <button onclick="deletePdfAnnotation('${a.id}')" class="text-red-400 hover:text-red-300 px-1">✕</button>
+            </div>
+            <img src="${a.src}">
+          `;
+        }
+
+        // Draggable handle
+        const handle = box.querySelector('.pdf-note-handle');
+        let dragging = false, startX = 0, startY = 0, origX = 0, origY = 0;
+        handle.addEventListener('pointerdown', (e) => {
+          if (e.target.tagName === 'BUTTON') return;
+          dragging = true;
+          handle.setPointerCapture(e.pointerId);
+          startX = e.clientX; startY = e.clientY;
+          origX = parseFloat(box.style.left) || 0;
+          origY = parseFloat(box.style.top) || 0;
+        });
+        handle.addEventListener('pointermove', (e) => {
+          if (!dragging) return;
+          box.style.left = Math.max(0, origX + (e.clientX - startX)) + 'px';
+          box.style.top = Math.max(0, origY + (e.clientY - startY)) + 'px';
+        });
+        handle.addEventListener('pointerup', () => {
+          if (dragging) { dragging = false; savePdfAnnotations(false); }
+        });
+
+        layer.appendChild(box);
+      });
     }
 
     // ---------- Apple Pencil / Canvas Drawing ----------
     function setDrawTool(tool) {
-      if (drawTool === tool) {
-        drawTool = null;
-      } else {
-        drawTool = tool;
-        if (isDirectEditing) toggleDirectEdit();
-      }
+      drawTool = (drawTool === tool) ? null : tool;
+      if (drawTool && isDirectEditing) toggleDirectEdit();
       const canvas = document.getElementById('draw-canvas');
       canvas.classList.toggle('drawing-enabled', !!drawTool);
       document.getElementById('btn-draw-pen').classList.toggle('draw-tool-active', drawTool === 'pen');
@@ -583,86 +920,37 @@
       if (!noteEl || !canvas) return;
       const w = noteEl.offsetWidth;
       const h = Math.max(noteEl.offsetHeight, 400);
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
-      }
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       const ctx = canvas.getContext('2d');
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      if (dataUrl) {
-        const img = new Image();
-        img.onload = () => ctx.drawImage(img, 0, 0);
-        img.src = dataUrl;
-      }
+      if (dataUrl) { const img = new Image(); img.onload = () => ctx.drawImage(img, 0, 0); img.src = dataUrl; }
     }
     function clearDrawing() {
       if (!confirm('ล้างลายเส้นทั้งหมดในบทนี้ใช่ไหม?')) return;
       const canvas = document.getElementById('draw-canvas');
       canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
-      const ch = getActive();
-      if (ch) { ch.drawingData = ''; syncToServer(); }
+      const ch = getActive(); if (ch) { ch.drawingData = ''; syncToServer(); }
     }
     (function initCanvasEvents() {
       const canvas = document.getElementById('draw-canvas');
-      const getPos = (e) => {
-        const r = canvas.getBoundingClientRect();
-        return { x: (e.clientX - r.left) * (canvas.width / r.width), y: (e.clientY - r.top) * (canvas.height / r.height) };
-      };
-      canvas.addEventListener('pointerdown', (e) => {
-        if (!drawTool) return;
-        e.preventDefault();
-        canvas.setPointerCapture(e.pointerId);
-        isDrawing = true;
-        const p = getPos(e);
-        lastX = p.x; lastY = p.y;
-      });
+      const getPos = (e) => { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) * (canvas.width / r.width), y: (e.clientY - r.top) * (canvas.height / r.height) }; };
+      canvas.addEventListener('pointerdown', (e) => { if (!drawTool) return; e.preventDefault(); canvas.setPointerCapture(e.pointerId); isDrawing = true; const p = getPos(e); lastX = p.x; lastY = p.y; });
       canvas.addEventListener('pointermove', (e) => {
-        if (!isDrawing || !drawTool) return;
-        e.preventDefault();
-        const ctx = canvas.getContext('2d');
-        const p = getPos(e);
-        ctx.beginPath();
-        ctx.moveTo(lastX, lastY);
-        ctx.lineTo(p.x, p.y);
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
+        if (!isDrawing || !drawTool) return; e.preventDefault();
+        const ctx = canvas.getContext('2d'), p = getPos(e);
+        ctx.beginPath(); ctx.moveTo(lastX, lastY); ctx.lineTo(p.x, p.y); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         const pressure = e.pressure && e.pressure > 0 ? e.pressure : 0.6;
-        if (drawTool === 'eraser') {
-          ctx.globalCompositeOperation = 'destination-out';
-          ctx.lineWidth = 22;
-          ctx.globalAlpha = 1;
-        } else if (drawTool === 'highlighter') {
-          ctx.globalCompositeOperation = 'source-over';
-          ctx.strokeStyle = drawColor;
-          ctx.lineWidth = 18;
-          ctx.globalAlpha = 0.28;
-        } else {
-          ctx.globalCompositeOperation = 'source-over';
-          ctx.strokeStyle = drawColor;
-          ctx.lineWidth = Math.max(1.5, pressure * 4.5);
-          ctx.globalAlpha = 1;
-        }
-        ctx.stroke();
-        lastX = p.x; lastY = p.y;
+        if (drawTool === 'eraser') { ctx.globalCompositeOperation = 'destination-out'; ctx.lineWidth = 22; ctx.globalAlpha = 1; }
+        else if (drawTool === 'highlighter') { ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = drawColor; ctx.lineWidth = 18; ctx.globalAlpha = 0.28; }
+        else { ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = drawColor; ctx.lineWidth = Math.max(1.5, pressure * 4.5); ctx.globalAlpha = 1; }
+        ctx.stroke(); lastX = p.x; lastY = p.y;
       });
-      const stopDraw = () => {
-        if (!isDrawing) return;
-        isDrawing = false;
-        const ch = getActive();
-        if (ch) {
-          ch.drawingData = canvas.toDataURL('image/png');
-          syncToServer();
-        }
-      };
-      canvas.addEventListener('pointerup', stopDraw);
-      canvas.addEventListener('pointercancel', stopDraw);
-      window.addEventListener('resize', () => {
-        const ch = getActive();
-        if (ch) resizeAndLoadCanvas(ch.drawingData || '');
-      });
+      const stopDraw = () => { if (!isDrawing) return; isDrawing = false; const ch = getActive(); if (ch) { ch.drawingData = canvas.toDataURL('image/png'); syncToServer(); } };
+      canvas.addEventListener('pointerup', stopDraw); canvas.addEventListener('pointercancel', stopDraw);
+      window.addEventListener('resize', () => { const ch = getActive(); if (ch) resizeAndLoadCanvas(ch.drawingData || ''); });
     })();
 
-    // ---------- Note / Zoom / Highlight (with iPad Touch Selection) ----------
+    // ---------- Note / Zoom / Highlight ----------
     function changeZoom(d) { currentZoom = Math.max(70, Math.min(160, currentZoom + d)); document.getElementById('zoom-label').textContent = currentZoom + '%'; document.getElementById('note-view').style.fontSize = currentZoom + '%'; setTimeout(() => resizeAndLoadCanvas(getActive()?.drawingData || ''), 50); }
     function resetZoom() { currentZoom = 100; document.getElementById('zoom-label').textContent = '100%'; document.getElementById('note-view').style.fontSize = '100%'; setTimeout(() => resizeAndLoadCanvas(getActive()?.drawingData || ''), 50); }
     function pushHistory() { const v = document.getElementById('note-view'); undoStack.push(v.innerHTML); if (undoStack.length > 30) undoStack.shift(); redoStack = []; }
@@ -701,25 +989,26 @@
     function bindImageWrappers() { const v = document.getElementById('note-view'); v.querySelectorAll('.img-wrapper').forEach(w => { w.draggable = true; w.contentEditable = false; w.addEventListener('dragstart', () => { draggedImgWrapper = w; w.classList.add('opacity-50'); }); w.addEventListener('dragend', () => { w.classList.remove('opacity-50'); draggedImgWrapper = null; getActive().renderedHtml = v.innerHTML; syncToServer(); }); }); }
     document.getElementById('note-view').addEventListener('dragover', e => { if (!draggedImgWrapper) return; e.preventDefault(); const v = document.getElementById('note-view'), t = e.target.closest('p,li,h1,h2,h3,h4,hr,.img-wrapper'); if (t && t !== draggedImgWrapper && v.contains(t)) { const r = t.getBoundingClientRect(); t.parentNode.insertBefore(draggedImgWrapper, e.clientY < r.top + r.height/2 ? t : t.nextSibling); } });
     document.getElementById('note-view').addEventListener('mousedown', e => { const b = e.target.closest('p,li,h1,h2,h3,h4,hr,.img-wrapper'); if (b) targetNodeForImage = b; });
-    document.addEventListener('paste', e => { const v = document.getElementById('note-view'); if (!document.getElementById('learn-overlay').classList.contains('hidden')) return; if (v.classList.contains('hidden')) return; for (const it of (e.clipboardData || e.originalEvent.clipboardData).items) { if (it.type.indexOf('image') === 0) { e.preventDefault(); const r = new FileReader(); r.onload = ev => { pushHistory(); insertImageNode(createImageElement(ev.target.result)); }; r.readAsDataURL(it.getAsFile()); break; } } });
+    document.addEventListener('paste', e => { const v = document.getElementById('note-view'); if (!document.getElementById('learn-overlay').classList.contains('hidden')) return; if (currentMode !== 'note' || v.classList.contains('hidden')) return; for (const it of (e.clipboardData || e.originalEvent.clipboardData).items) { if (it.type.indexOf('image') === 0) { e.preventDefault(); const r = new FileReader(); r.onload = ev => { pushHistory(); insertImageNode(createImageElement(ev.target.result)); }; r.readAsDataURL(it.getAsFile()); break; } } });
     function triggerImageInsert(n) { if (n !== null) targetNodeForImage = n; document.getElementById('img-upload-input').click(); }
     function insertImageAtContext() { document.getElementById('img-upload-input').click(); }
     function handleImageUpload(e) { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = ev => { pushHistory(); insertImageNode(createImageElement(ev.target.result)); e.target.value = ''; }; r.readAsDataURL(f); }
 
-    // Right-click menu
     document.getElementById('note-view').addEventListener('contextmenu', e => { e.preventDefault(); const b = e.target.closest('p,li,h1,h2,h3,h4,hr,.img-wrapper'); if (b) targetNodeForImage = b; const hasSel = window.getSelection() && !window.getSelection().isCollapsed; document.getElementById('ctx-highlight-group').classList.toggle('hidden', !hasSel); document.getElementById('ctx-image-group').classList.toggle('hidden', hasSel); const m = document.getElementById('context-menu'); m.style.left = Math.min(e.clientX, window.innerWidth - 280) + 'px'; m.style.top = Math.min(e.clientY, window.innerHeight - 50) + 'px'; m.classList.remove('hidden'); });
 
-    // Auto Floating Highlight Bar on Text Selection (iPad / Touch / Mouse)
+    // Auto Floating Highlight Bar on Text Selection (works in BOTH Note & PDF Black Note Boxes)
     let selTimer = null;
     document.addEventListener('selectionchange', () => {
       if (drawTool) return;
       clearTimeout(selTimer);
       selTimer = setTimeout(() => {
         const sel = window.getSelection();
-        const v = document.getElementById('note-view');
-        if (!sel || sel.isCollapsed || !sel.rangeCount || !v.contains(sel.anchorNode) || v.classList.contains('hidden')) {
-          return;
-        }
+        if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+        const noteView = document.getElementById('note-view');
+        const pdfLayer = document.getElementById('pdf-annotations-layer');
+        const inNote = noteView && noteView.contains(sel.anchorNode) && !noteView.classList.contains('hidden');
+        const inPdf = pdfLayer && pdfLayer.contains(sel.anchorNode);
+        if (!inNote && !inPdf) return;
         const rect = sel.getRangeAt(0).getBoundingClientRect();
         if (rect.width === 0 && rect.height === 0) return;
         document.getElementById('ctx-highlight-group').classList.remove('hidden');
@@ -733,43 +1022,51 @@
 
     document.addEventListener('click', e => { if (!document.getElementById('context-menu').contains(e.target) && (!window.getSelection() || window.getSelection().isCollapsed)) hideContextMenu(); });
     function hideContextMenu() { document.getElementById('context-menu').classList.add('hidden'); }
-    function applyHighlight(c) { const v = document.getElementById('note-view'), sel = window.getSelection(); if (!sel.rangeCount || sel.isCollapsed) return; const r = sel.getRangeAt(0); if (!v.contains(r.commonAncestorContainer)) return; pushHistory(); const m = document.createElement('mark'); m.className = c; try { r.surroundContents(m); } catch { m.appendChild(r.extractContents()); r.insertNode(m); } sel.removeAllRanges(); getActive().renderedHtml = v.innerHTML; syncToServer(); }
-    function removeHighlight() { const sel = window.getSelection(); if (!sel.rangeCount || sel.isCollapsed) return; const n = sel.anchorNode.parentElement; if (n && n.tagName === 'MARK') { pushHistory(); const p = n.parentNode; while (n.firstChild) p.insertBefore(n.firstChild, n); p.removeChild(n); getActive().renderedHtml = document.getElementById('note-view').innerHTML; syncToServer(); } sel.removeAllRanges(); }
+    function applyHighlight(c) {
+      const sel = window.getSelection(); if (!sel.rangeCount || sel.isCollapsed) return;
+      const r = sel.getRangeAt(0);
+      const noteView = document.getElementById('note-view');
+      const pdfLayer = document.getElementById('pdf-annotations-layer');
+      const inNote = noteView.contains(r.commonAncestorContainer);
+      const inPdf = pdfLayer.contains(r.commonAncestorContainer);
+      if (!inNote && !inPdf) return;
+      if (inNote) pushHistory();
+      const m = document.createElement('mark'); m.className = c;
+      try { r.surroundContents(m); } catch { m.appendChild(r.extractContents()); r.insertNode(m); }
+      sel.removeAllRanges();
+      if (inNote) { getActive().renderedHtml = noteView.innerHTML; syncToServer(); }
+      if (inPdf) savePdfAnnotations(false);
+    }
+    function removeHighlight() {
+      const sel = window.getSelection(); if (!sel.rangeCount || sel.isCollapsed) return;
+      const n = sel.anchorNode.parentElement;
+      if (n && n.tagName === 'MARK') {
+        const p = n.parentNode; while (n.firstChild) p.insertBefore(n.firstChild, n); p.removeChild(n);
+        if (currentMode === 'pdf') savePdfAnnotations(false);
+        else { getActive().renderedHtml = document.getElementById('note-view').innerHTML; syncToServer(); }
+      }
+      sel.removeAllRanges();
+    }
 
-    // ---------- แบบฝึกหัด (2 ภาษา + เลือกติ๊ก/ซ่อน/ลบ) ----------
+    // ---------- Quiz (Dual Language + Select/Hide/Delete) ----------
     function getQuizTextByLang(q, lang) {
       if (lang === 'en') return (q.textEn && q.textEn.trim()) ? q.textEn : (q.text || '');
       return (q.text && q.text.trim()) ? q.text : (q.textEn || '');
     }
-
     function addQuiz() {
       const ch = getActive();
       const rawEn = document.getElementById('new-quiz-input-en').value.trim();
       const rawTh = document.getElementById('new-quiz-input-th').value.trim();
       if (!rawEn && !rawTh) return alert('กรุณากรอกโจทย์อย่างน้อย 1 ภาษาครับ');
-
       const cardsEn = rawEn ? rawEn.split('/*/').map(s => s.trim()).filter(Boolean) : [];
       const cardsTh = rawTh ? rawTh.split('/*/').map(s => s.trim()).filter(Boolean) : [];
       const maxLen = Math.max(cardsEn.length, cardsTh.length);
       if (!ch.quizzes) ch.quizzes = [];
-
       let added = 0;
       for (let i = 0; i < maxLen; i++) {
-        const en = cardsEn[i] || '';
-        const th = cardsTh[i] || '';
+        const en = cardsEn[i] || '', th = cardsTh[i] || '';
         if ((en.includes('[') && en.includes(']')) || (th.includes('[') && th.includes(']'))) {
-          ch.quizzes.push({
-            id: 'q_' + Date.now() + '_' + Math.random().toString(36).slice(2,6),
-            text: th || en,       // TH (fallback EN for legacy compatibility)
-            textEn: en || '',     // EN version
-            accepted: {},
-            starred: false,
-            frequentWrong: false,
-            hidden: false,
-            memo: '',
-            image: '',
-            imagePos: 'question'
-          });
+          ch.quizzes.push({ id: 'q_' + Date.now() + '_' + Math.random().toString(36).slice(2,6), text: th || en, textEn: en || '', accepted: {}, starred: false, frequentWrong: false, hidden: false, memo: '', image: '', imagePos: 'question' });
           added++;
         }
       }
@@ -778,86 +1075,55 @@
       document.getElementById('new-quiz-input-th').value = '';
       syncToServer(); renderActiveChapter();
     }
-
     function toggleQuizEdit(qid, s) { document.getElementById(`q-view-${qid}`).classList.toggle('hidden', s); document.getElementById(`q-edit-${qid}`).classList.toggle('hidden', !s); }
     function saveQuizEdit(qid) {
       const q = getActive().quizzes.find(x => x.id === qid);
       const tEn = document.getElementById(`q-textarea-en-${qid}`).value.trim();
       const tTh = document.getElementById(`q-textarea-th-${qid}`).value.trim();
       if (!tEn && !tTh) return alert('กรุณากรอกโจทย์อย่างน้อย 1 ภาษา');
-      if (!((tEn.includes('[') && tEn.includes(']')) || (tTh.includes('[') && tTh.includes(']')))) {
-        return alert('กรุณาครอบคำตอบด้วย [คำตอบ]');
-      }
-      q.textEn = tEn;
-      q.text = tTh || tEn;
+      q.textEn = tEn; q.text = tTh || tEn;
       syncToServer(); renderActiveChapter();
     }
     function deleteQuiz(qid) { if (!confirm('ลบการ์ดคำถามนี้ใช่ไหม?')) return; const ch = getActive(); ch.quizzes = ch.quizzes.filter(q => q.id !== qid); selectedQuizIds.delete(qid); syncToServer(); renderActiveChapter(); }
     function toggleHideQuiz(qid) { const q = getActive().quizzes.find(x => x.id === qid); q.hidden = !q.hidden; syncToServer(); renderActiveChapter(); }
     function toggleCardFlag(qid, field) { const q = getActive().quizzes.find(x => x.id === qid); q[field] = !q[field]; syncToServer(); renderActiveChapter(); }
-
-    // Selection & Bulk Actions
-    function toggleSelectQuiz(qid, checked) {
-      if (checked) selectedQuizIds.add(qid);
-      else selectedQuizIds.delete(qid);
-      updateSelectedUI();
-    }
+    function toggleSelectQuiz(qid, checked) { if (checked) selectedQuizIds.add(qid); else selectedQuizIds.delete(qid); updateSelectedUI(); }
     function toggleSelectAllQuizzes(checked) {
-      const ch = getActive();
-      const showHidden = document.getElementById('chk-show-hidden').checked;
+      const ch = getActive(), showHidden = document.getElementById('chk-show-hidden').checked;
       const visible = (ch.quizzes || []).filter(q => showHidden || !q.hidden);
       selectedQuizIds.clear();
       if (checked) visible.forEach(q => selectedQuizIds.add(q.id));
       renderQuizzes(ch);
     }
-    function updateSelectedUI() {
-      document.getElementById('selected-count-label').textContent = `เลือกแล้ว ${selectedQuizIds.size} ข้อ`;
-    }
+    function updateSelectedUI() { document.getElementById('selected-count-label').textContent = `เลือกแล้ว ${selectedQuizIds.size} ข้อ`; }
     function bulkHideSelected(hideFlag) {
       if (!selectedQuizIds.size) return alert('กรุณาติ๊กเลือกการ์ดก่อนครับ');
-      const ch = getActive();
-      ch.quizzes.forEach(q => { if (selectedQuizIds.has(q.id)) q.hidden = hideFlag; });
-      selectedQuizIds.clear();
-      document.getElementById('chk-select-all').checked = false;
+      getActive().quizzes.forEach(q => { if (selectedQuizIds.has(q.id)) q.hidden = hideFlag; });
+      selectedQuizIds.clear(); document.getElementById('chk-select-all').checked = false;
       syncToServer(); renderActiveChapter();
     }
     function bulkDeleteSelected() {
       if (!selectedQuizIds.size) return alert('กรุณาติ๊กเลือกการ์ดที่ต้องการลบก่อนครับ');
       if (!confirm(`ลบการ์ดที่เลือกจำนวน ${selectedQuizIds.size} ข้อใช่ไหม?`)) return;
-      const ch = getActive();
-      ch.quizzes = ch.quizzes.filter(q => !selectedQuizIds.has(q.id));
-      selectedQuizIds.clear();
-      document.getElementById('chk-select-all').checked = false;
+      const ch = getActive(); ch.quizzes = ch.quizzes.filter(q => !selectedQuizIds.has(q.id));
+      selectedQuizIds.clear(); document.getElementById('chk-select-all').checked = false;
       syncToServer(); renderActiveChapter();
     }
-
     function handleCardDragOver(e, el) { e.preventDefault(); el.classList.add('drag-over'); }
     function handleCardDragLeave(el) { el.classList.remove('drag-over'); }
     function handleCardDrop(e, qid, el) {
       e.preventDefault(); el.classList.remove('drag-over');
       const file = e.dataTransfer?.files?.[0];
-      if (file && file.type.startsWith('image/')) {
-        const r = new FileReader();
-        r.onload = ev => openQuizImageModal(qid, ev.target.result);
-        r.readAsDataURL(file);
-        return;
-      }
+      if (file && file.type.startsWith('image/')) { const r = new FileReader(); r.onload = ev => openQuizImageModal(qid, ev.target.result); r.readAsDataURL(file); return; }
       const imgUrl = e.dataTransfer?.getData('text/uri-list') || e.dataTransfer?.getData('text/plain');
-      if (imgUrl && (imgUrl.startsWith('http') || imgUrl.startsWith('data:image'))) {
-        openQuizImageModal(qid, imgUrl);
-      }
+      if (imgUrl && (imgUrl.startsWith('http') || imgUrl.startsWith('data:image'))) openQuizImageModal(qid, imgUrl);
     }
-
     function renderQuizzes(ch) {
       const container = document.getElementById('quiz-list');
       const showHidden = document.getElementById('chk-show-hidden')?.checked;
       const list = (ch.quizzes || []).filter(q => showHidden || !q.hidden);
       updateSelectedUI();
-
-      if (!list.length) {
-        container.innerHTML = `<div class="bg-zinc-950 border border-zinc-800 rounded-xl p-6 text-center text-sm text-zinc-500">ไม่มีแบบฝึกหัดที่แสดงอยู่</div>`;
-        return;
-      }
+      if (!list.length) { container.innerHTML = `<div class="bg-zinc-950 border border-zinc-800 rounded-xl p-6 text-center text-sm text-zinc-500">ไม่มีแบบฝึกหัดที่แสดงอยู่</div>`; return; }
       container.innerHTML = list.map((q, idx) => {
         let bIdx = 0;
         const displaySource = getQuizTextByLang(q, 'en');
@@ -895,14 +1161,8 @@
             </div>
             <div id="q-edit-${q.id}" class="hidden space-y-2">
               <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-                <div>
-                  <label class="text-[11px] text-blue-300 font-bold">🇬🇧 ภาษาอังกฤษ (EN)</label>
-                  <textarea id="q-textarea-en-${q.id}" rows="2" class="w-full p-2.5 text-sm bg-black border border-blue-900 rounded-lg text-white outline-none focus:border-blue-500">${q.textEn || ''}</textarea>
-                </div>
-                <div>
-                  <label class="text-[11px] text-emerald-300 font-bold">🇹🇭 ภาษาไทย (TH)</label>
-                  <textarea id="q-textarea-th-${q.id}" rows="2" class="w-full p-2.5 text-sm bg-black border border-emerald-900 rounded-lg text-white outline-none focus:border-emerald-500">${q.text || ''}</textarea>
-                </div>
+                <div><label class="text-[11px] text-blue-300 font-bold">🇬🇧 EN</label><textarea id="q-textarea-en-${q.id}" rows="2" class="w-full p-2.5 text-sm bg-black border border-blue-900 rounded-lg text-white outline-none focus:border-blue-500">${q.textEn || ''}</textarea></div>
+                <div><label class="text-[11px] text-emerald-300 font-bold">🇹🇭 TH</label><textarea id="q-textarea-th-${q.id}" rows="2" class="w-full p-2.5 text-sm bg-black border border-emerald-900 rounded-lg text-white outline-none focus:border-emerald-500">${q.text || ''}</textarea></div>
               </div>
               <div class="flex justify-end gap-2">
                 <button onclick="toggleQuizEdit('${q.id}', false)" class="px-3 py-1 text-xs bg-zinc-800 text-zinc-300 rounded">ยกเลิก</button>
@@ -960,45 +1220,31 @@
       if (!document.getElementById('learn-overlay').classList.contains('hidden')) renderLearnCard();
     }
 
-    // ==================== LEARN MODE (2 ภาษา Default EN + สลับทันที) ====================
+    // ==================== LEARN MODE ====================
     function getPromptAndAnswer(qObj, bIdx, lang) {
       const raw = getQuizTextByLang(qObj, lang);
       const matches = [...raw.matchAll(/\[([^\]]+)\]/g)];
       const m = matches[bIdx] || matches[0];
       if (!m) return { prompt: raw, answer: '' };
-      return {
-        prompt: raw.replace(m[0], ' __________ ').replace(/\[([^\]]+)\]/g, '$1'),
-        answer: m[1]
-      };
+      return { prompt: raw.replace(m[0], ' __________ ').replace(/\[([^\]]+)\]/g, '$1'), answer: m[1] };
     }
-
     function setLearnLang(lang) {
       learnLang = lang;
       document.getElementById('learn-lang-en').className = lang === 'en' ? 'px-3 py-1 rounded-md bg-blue-600 text-white font-bold transition' : 'px-3 py-1 rounded-md text-slate-300 hover:text-white transition';
       document.getElementById('learn-lang-th').className = lang === 'th' ? 'px-3 py-1 rounded-md bg-emerald-600 text-white font-bold transition' : 'px-3 py-1 rounded-md text-slate-300 hover:text-white transition';
       document.getElementById('learn-lang-indicator').textContent = lang === 'en' ? 'Definition (EN)' : 'Definition (TH)';
       if (learnIndex < learnQueue.length) {
-        const item = learnQueue[learnIndex];
-        const qObj = getActive().quizzes.find(x => x.id === item.qid);
-        if (qObj) {
-          const pa = getPromptAndAnswer(qObj, item.bidx, learnLang);
-          document.getElementById('learn-question-text').textContent = pa.prompt;
-        }
+        const item = learnQueue[learnIndex], qObj = getActive().quizzes.find(x => x.id === item.qid);
+        if (qObj) document.getElementById('learn-question-text').textContent = getPromptAndAnswer(qObj, item.bidx, learnLang).prompt;
       }
     }
-
     function buildQueueFromQuizzes(list) {
       const arr = [];
       list.filter(q => !q.hidden).forEach(q => {
-        const baseText = getQuizTextByLang(q, 'en');
-        const matches = [...baseText.matchAll(/\[([^\]]+)\]/g)];
-        matches.forEach((m, bIdx) => {
-          arr.push({ qid: q.id, bidx: bIdx });
-        });
+        [...getQuizTextByLang(q, 'en').matchAll(/\[([^\]]+)\]/g)].forEach((m, bIdx) => arr.push({ qid: q.id, bidx: bIdx }));
       });
       return arr;
     }
-
     function updateLearnResumeBanner(ch) {
       const s = ch.learnState, btnR = document.getElementById('btn-resume-learn'), btnS = document.getElementById('btn-reset-learn'), info = document.getElementById('learn-saved-info');
       if (s && s.queue && s.index < s.queue.length && s.index > 0) {
@@ -1007,18 +1253,14 @@
         info.textContent = `มีรอบที่ค้างไว้: ข้อ ${s.index + 1} จาก ${s.queue.length}`;
       } else { btnR.classList.add('hidden'); btnS.classList.add('hidden'); info.textContent = 'ค่าเริ่มต้นภาษาอังกฤษ (EN) • สลับ EN/TH ได้ทันทีขณะทบทวน • ลากไฟล์รูปมาวางทับการ์ดได้'; }
     }
-    function resetLearnProgress() { const ch = getActive(); ch.learnState = null; syncToServer(); updateLearnResumeBanner(ch); }
-
+    function resetLearnProgress() { getActive().learnState = null; syncToServer(); updateLearnResumeBanner(getActive()); }
     function openLearnMode(mode, customQueue = null) {
       const ch = getActive();
-      const visibleQuizzes = (ch.quizzes || []).filter(q => !q.hidden);
-      if (!visibleQuizzes.length) return alert('ยังไม่มีโจทย์ที่แสดงอยู่ในบทนี้ครับ');
+      if (!(ch.quizzes || []).filter(q => !q.hidden).length) return alert('ยังไม่มีโจทย์ที่แสดงอยู่ในบทนี้ครับ');
       if (customQueue) { learnQueue = customQueue; learnIndex = 0; learnResults = {}; learnAddedAccepted = []; }
       else if (mode === 'resume' && ch.learnState && ch.learnState.queue) { learnQueue = ch.learnState.queue; learnIndex = ch.learnState.index || 0; learnResults = ch.learnState.results || {}; learnAddedAccepted = ch.learnState.addedAccepted || []; }
       else { learnQueue = buildQueueFromQuizzes(ch.quizzes); learnIndex = 0; learnResults = {}; learnAddedAccepted = []; }
-      learnShowingResult = false;
-      learnLang = 'en'; // Always default to English on start
-      setLearnLang('en');
+      learnShowingResult = false; learnLang = 'en'; setLearnLang('en');
       document.getElementById('learn-overlay').classList.remove('hidden');
       renderLearnCard();
     }
@@ -1040,14 +1282,12 @@
       document.getElementById('learn-shown-memo').classList.add('hidden');
       const qImg = document.getElementById('learn-question-img'), aImg = document.getElementById('learn-answer-img');
       qImg.classList.add('hidden'); aImg.classList.add('hidden');
-
       if (learnIndex >= learnQueue.length) {
         const vals = Object.values(learnResults), c = vals.filter(v => v === 'correct').length, wrongItems = learnQueue.filter((_, i) => learnResults[i] === 'wrong');
         const addedHtml = learnAddedAccepted.length ? `<div class="mt-4 text-left bg-[#1a1842] border border-[#3f4a7a] rounded-xl p-4 text-xs space-y-1"><div class="font-bold text-emerald-300">✓ คำตอบที่บันทึกเพิ่ม:</div>${learnAddedAccepted.map(t => `<div class="text-slate-200">• ${t}</div>`).join('')}</div>` : '';
         document.getElementById('learn-question-text').innerHTML = `<div class="text-center space-y-3 py-6"><div class="text-5xl">🎉</div><div class="text-2xl font-bold text-white">สรุปผลการทบทวน!</div><div class="flex justify-center gap-6 text-lg pt-2"><span class="text-emerald-400 font-bold">✓ ถูก: ${c}</span><span class="text-red-400 font-bold">✗ ผิด/ข้าม: ${wrongItems.length}</span><span class="text-slate-300">ทั้งหมด: ${learnQueue.length}</span></div>${addedHtml}<div class="flex flex-wrap justify-center gap-3 pt-4"><button onclick="openLearnMode('fresh')" class="px-5 py-2.5 bg-[#4255ff] hover:bg-[#5264ff] text-white rounded-full text-sm font-bold">🔄 ทบทวนอีกครั้ง</button>${wrongItems.length ? `<button onclick="retryWrongOnly()" class="px-5 py-2.5 bg-red-600 hover:bg-red-500 text-white rounded-full text-sm font-bold">🎯 ทบทวนเฉพาะข้อที่ผิด (${wrongItems.length})</button>` : ''}</div></div>`;
         document.getElementById('learn-bottom-area').classList.add('hidden'); document.getElementById('learn-status-pill').classList.add('hidden'); return;
       }
-
       document.getElementById('learn-bottom-area').classList.remove('hidden');
       const item = learnQueue[learnIndex], qObj = getActive().quizzes.find(x => x.id === item.qid);
       const sb = document.getElementById('learn-star-btn'), wb = document.getElementById('learn-warn-btn');
@@ -1067,7 +1307,6 @@
       else pill.classList.add('hidden');
       learnShowingResult = false; inp.focus();
     }
-
     function retryWrongOnly() { openLearnMode('custom', learnQueue.filter((_, i) => learnResults[i] === 'wrong')); }
     function prevLearnCard() { if (learnIndex > 0) { learnIndex--; renderLearnCard(); } }
     function toggleLearnStar() { const it = learnQueue[learnIndex]; if (!it) return; const q = getActive().quizzes.find(x => x.id === it.qid); q.starred = !q.starred; syncToServer(); const sb = document.getElementById('learn-star-btn'); sb.innerHTML = `<span>${q.starred ? '★' : '☆'} ดาว</span><span class="text-slate-400 font-bold">[W]</span>`; sb.className = q.starred ? "px-2.5 py-1.5 rounded-lg bg-yellow-600 text-white text-[11px] font-medium flex items-center gap-1 transition" : "px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[11px] font-medium flex items-center gap-1 transition"; }
@@ -1075,30 +1314,22 @@
     function toggleLearnMemoBox() { const box = document.getElementById('learn-memo-box'), s = box.classList.contains('hidden'); box.classList.toggle('hidden', !s); if (s && learnQueue[learnIndex]) { const q = getActive().quizzes.find(x => x.id === learnQueue[learnIndex].qid); document.getElementById('learn-memo-input').value = q?.memo || ''; document.getElementById('learn-memo-input').focus(); } }
     function saveLearnMemo() { const q = getActive().quizzes.find(x => x.id === learnQueue[learnIndex].qid); q.memo = document.getElementById('learn-memo-input').value.trim(); syncToServer(); document.getElementById('learn-memo-box').classList.add('hidden'); if (learnShowingResult && q.memo) { document.getElementById('learn-shown-memo-text').textContent = q.memo; document.getElementById('learn-shown-memo').classList.remove('hidden'); } else if (!q.memo) { document.getElementById('learn-shown-memo').classList.add('hidden'); } }
     function toggleLearnEditBox() {
-      const box = document.getElementById('learn-edit-box'), s = box.classList.contains('hidden');
-      box.classList.toggle('hidden', !s);
-      if (s && learnQueue[learnIndex]) {
-        const q = getActive().quizzes.find(x => x.id === learnQueue[learnIndex].qid);
-        document.getElementById('learn-edit-input-en').value = q?.textEn || '';
-        document.getElementById('learn-edit-input-th').value = q?.text || '';
-      }
+      const box = document.getElementById('learn-edit-box'), s = box.classList.contains('hidden'); box.classList.toggle('hidden', !s);
+      if (s && learnQueue[learnIndex]) { const q = getActive().quizzes.find(x => x.id === learnQueue[learnIndex].qid); document.getElementById('learn-edit-input-en').value = q?.textEn || ''; document.getElementById('learn-edit-input-th').value = q?.text || ''; }
     }
     function saveLearnQuestionEdit() {
       const it = learnQueue[learnIndex], q = getActive().quizzes.find(x => x.id === it.qid);
-      const tEn = document.getElementById('learn-edit-input-en').value.trim();
-      const tTh = document.getElementById('learn-edit-input-th').value.trim();
+      const tEn = document.getElementById('learn-edit-input-en').value.trim(), tTh = document.getElementById('learn-edit-input-th').value.trim();
       if (!tEn && !tTh) return alert('กรุณากรอกอย่างน้อย 1 ภาษา');
       q.textEn = tEn; q.text = tTh || tEn;
       syncToServer(); document.getElementById('learn-edit-box').classList.add('hidden'); renderLearnCard();
     }
 
-    // Global Keyboard Shortcuts
     document.addEventListener('keydown', (e) => {
       if (document.getElementById('learn-overlay').classList.contains('hidden')) return;
       if (!document.getElementById('quiz-img-modal').classList.contains('hidden')) return;
       if (!document.getElementById('lightbox').classList.contains('hidden')) { if (e.key === 'Escape') closeLightbox(); return; }
       if (['TEXTAREA'].includes(document.activeElement.tagName)) return;
-
       if (e.key === 'Enter' && !['BUTTON'].includes(document.activeElement.tagName)) {
         if (learnIndex >= learnQueue.length) return;
         e.preventDefault();
@@ -1106,7 +1337,6 @@
         else submitLearnAnswer(document.getElementById('learn-answer-input').value.trim() === '');
         return;
       }
-
       if (learnShowingResult) {
         const k = e.key.toLowerCase();
         if (k === 'q') { e.preventDefault(); prevLearnCard(); }
@@ -1116,9 +1346,7 @@
         else if (k === 't') { const btn = document.getElementById('learn-mark-correct-btn'); if (btn) { e.preventDefault(); btn.click(); } }
       }
     });
-
     function handleLearnButtonClick() { if (learnShowingResult) nextLearnCard(); else submitLearnAnswer(document.getElementById('learn-answer-input').value.trim() === ''); }
-
     function submitLearnAnswer(isSkip) {
       const item = learnQueue[learnIndex], inp = document.getElementById('learn-answer-input'), fb = document.getElementById('learn-feedback'), actual = inp.value;
       const q = getActive().quizzes.find(x => x.id === item.qid), acc = (q && q.accepted && q.accepted[item.bidx]) ? q.accepted[item.bidx] : [];
@@ -1127,10 +1355,8 @@
       inp.disabled = true; fb.classList.remove('hidden'); learnShowingResult = true;
       document.getElementById('learn-skip-btn').classList.add('hidden');
       document.getElementById('learn-action-btn').textContent = 'Continue (Enter)';
-
       if (q && q.memo) { document.getElementById('learn-shown-memo-text').textContent = q.memo; document.getElementById('learn-shown-memo').classList.remove('hidden'); }
       if (q && q.image && q.imagePos === 'answer') { const aImg = document.getElementById('learn-answer-img'); aImg.src = q.image; aImg.classList.remove('hidden'); }
-
       if (isSkip) {
         learnResults[learnIndex] = 'wrong'; inp.style.borderColor = '#ef4444';
         fb.className = "rounded-xl p-4 text-sm sm:text-base bg-red-950/60 border border-red-600 text-red-200";
@@ -1149,7 +1375,6 @@
       }
       updateLearnProgressBars();
     }
-
     function learnMarkCorrect(userAns) {
       const item = learnQueue[learnIndex], q = getActive().quizzes.find(x => x.id === item.qid);
       const curAnswer = getPromptAndAnswer(q, item.bidx, learnLang).answer;
