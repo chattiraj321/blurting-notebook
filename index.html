@@ -255,7 +255,7 @@
             <div class="bg-[#0a092d] border border-[#2e3856] rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h3 class="text-base font-bold text-white">🎯 โหมดทบทวนทีละข้อ (Learn Mode)</h3>
-                <p id="learn-saved-info" class="text-xs text-slate-400">ค่าเริ่มต้นภาษาอังกฤษ (EN) • สลับ EN/TH ได้ทันทีขณะทบทวน • ลากไฟล์รูปมาวางทับการ์ดได้</p>
+                <p id="learn-saved-info" class="text-xs text-slate-400">ค่าเริ่มต้นภาษาอังกฤษ (EN) • สลับ EN/TH ได้ทันที • ลากรูปมาวางหรือครอปแล้วกด Ctrl+V ได้</p>
               </div>
               <div class="flex flex-wrap gap-2 shrink-0">
                 <button id="btn-resume-learn" onclick="openLearnMode('resume')" class="hidden px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl shadow transition text-sm">▶️ เล่นต่อ</button>
@@ -267,19 +267,19 @@
             <!-- Add New Quiz (Dual Language Side-by-Side) -->
             <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-4 sm:p-5 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <h3 class="text-sm font-bold text-white">➕ เพิ่มโจทย์ฝึกทบทวนใหม่ (ใส่ [คำตอบ] และใช้ /*/ คั่นระหว่างข้อ)</h3>
+                <h3 class="text-sm font-bold text-white">➕ เพิ่มโจทย์ฝึกทบทวนใหม่ (ใส่ [คำตอบ] และใช้ /// คั่นระหว่างข้อ)</h3>
                 <span class="text-[11px] text-zinc-400">ใส่หลาย [ ] ในข้อเดียวได้ (ตอบแบบ คำตอบ1+คำตอบ2)</span>
               </div>
               <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div class="space-y-1">
                   <label class="text-xs font-bold text-blue-300">🇬🇧 เวอร์ชั่นภาษาอังกฤษ (EN - Default)</label>
                   <textarea id="new-quiz-input-en" rows="3" class="w-full p-3 text-sm bg-black border border-blue-900/70 rounded-lg outline-none focus:border-blue-500 text-white"
-                    placeholder="English prompt with [answer] ... /*/ next question ..."></textarea>
+                    placeholder="English prompt with [answer] ... /// next question ..."></textarea>
                 </div>
                 <div class="space-y-1">
                   <label class="text-xs font-bold text-emerald-300">🇹🇭 เวอร์ชั่นภาษาไทย (TH)</label>
                   <textarea id="new-quiz-input-th" rows="3" class="w-full p-3 text-sm bg-black border border-emerald-900/70 rounded-lg outline-none focus:border-emerald-500 text-white"
-                    placeholder="โจทย์ภาษาไทยพร้อม [คำตอบ] ... /*/ ข้อถัดไป ..."></textarea>
+                    placeholder="โจทย์ภาษาไทยพร้อม [คำตอบ] ... /// ข้อถัดไป ..."></textarea>
                 </div>
               </div>
               <div class="flex justify-end">
@@ -331,7 +331,7 @@
     </div>
   </div>
 
-  <!-- ==================== FULLSCREEN LEARN MODE OVERLAY (Drag & Drop Supported) ==================== -->
+  <!-- ==================== FULLSCREEN LEARN MODE OVERLAY (Drag & Drop + Paste Supported) ==================== -->
   <div id="learn-overlay"
     ondragover="event.preventDefault(); this.classList.add('ring-4','ring-blue-500/60','ring-inset');"
     ondragleave="if(event.target === this) this.classList.remove('ring-4','ring-blue-500/60','ring-inset');"
@@ -414,6 +414,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
           <div class="flex items-center gap-1.5 flex-wrap">
             <button onclick="prevLearnCard()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-medium flex items-center gap-1 transition"><span>← ย้อนดู</span><span class="text-slate-400 font-bold">[Q]</span></button>
+            <button onclick="nextLearnCard()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-medium flex items-center gap-1 transition"><span>ไปข้างหน้า →</span><span class="text-slate-400 font-bold">[D]</span></button>
             <button id="learn-star-btn" onclick="toggleLearnStar()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[11px] font-medium flex items-center gap-1 transition"><span>☆ ดาว</span><span class="text-slate-400 font-bold">[W]</span></button>
             <button id="learn-warn-btn" onclick="toggleLearnWarn()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[11px] font-medium flex items-center gap-1 transition"><span>! ผิดบ่อย</span><span class="text-slate-400 font-bold">[E]</span></button>
             <button onclick="toggleLearnMemoBox()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-medium flex items-center gap-1 transition"><span>📝 โน้ต</span><span class="text-slate-400 font-bold">[R]</span></button>
@@ -904,7 +905,36 @@
     function bindImageWrappers() { const v = document.getElementById('note-view'); v.querySelectorAll('.img-wrapper').forEach(w => { w.draggable = true; w.contentEditable = false; w.addEventListener('dragstart', () => { draggedImgWrapper = w; w.classList.add('opacity-50'); }); w.addEventListener('dragend', () => { w.classList.remove('opacity-50'); draggedImgWrapper = null; getActive().renderedHtml = v.innerHTML; syncToServer(); }); }); }
     document.getElementById('note-view').addEventListener('dragover', e => { if (!draggedImgWrapper) return; e.preventDefault(); const v = document.getElementById('note-view'), t = e.target.closest('p,li,h1,h2,h3,h4,hr,.img-wrapper'); if (t && t !== draggedImgWrapper && v.contains(t)) { const r = t.getBoundingClientRect(); t.parentNode.insertBefore(draggedImgWrapper, e.clientY < r.top + r.height/2 ? t : t.nextSibling); } });
     document.getElementById('note-view').addEventListener('mousedown', e => { const b = e.target.closest('p,li,h1,h2,h3,h4,hr,.img-wrapper'); if (b) targetNodeForImage = b; });
-    document.addEventListener('paste', e => { const v = document.getElementById('note-view'); if (!document.getElementById('learn-overlay').classList.contains('hidden')) return; if (currentMode !== 'note' || v.classList.contains('hidden')) return; for (const it of (e.clipboardData || e.originalEvent.clipboardData).items) { if (it.type.indexOf('image') === 0) { e.preventDefault(); const r = new FileReader(); r.onload = ev => { pushHistory(); insertImageNode(createImageElement(ev.target.result)); }; r.readAsDataURL(it.getAsFile()); break; } } });
+
+    // Paste image support (works in both Note Mode & Learn Mode after cropping)
+    document.addEventListener('paste', e => {
+      const items = (e.clipboardData || e.originalEvent.clipboardData)?.items;
+      if (!items) return;
+      const inLearn = !document.getElementById('learn-overlay').classList.contains('hidden');
+      const v = document.getElementById('note-view');
+
+      for (const it of items) {
+        if (it.type.indexOf('image') === 0) {
+          if (inLearn) {
+            const item = learnQueue[learnIndex];
+            if (!item) return;
+            e.preventDefault();
+            const r = new FileReader();
+            r.onload = ev => openQuizImageModal(item.qid, ev.target.result);
+            r.readAsDataURL(it.getAsFile());
+            return;
+          }
+          if (currentMode === 'note' && !v.classList.contains('hidden')) {
+            e.preventDefault();
+            const r = new FileReader();
+            r.onload = ev => { pushHistory(); insertImageNode(createImageElement(ev.target.result)); };
+            r.readAsDataURL(it.getAsFile());
+            return;
+          }
+        }
+      }
+    });
+
     function triggerImageInsert(n) { if (n !== null) targetNodeForImage = n; document.getElementById('img-upload-input').click(); }
     function insertImageAtContext() { document.getElementById('img-upload-input').click(); }
     function handleImageUpload(e) { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = ev => { pushHistory(); insertImageNode(createImageElement(ev.target.result)); e.target.value = ''; }; r.readAsDataURL(f); }
@@ -958,7 +988,7 @@
       sel.removeAllRanges();
     }
 
-    // ---------- Quiz (Dual Language + Select/Hide/Delete) ----------
+    // ---------- Quiz (Dual Language + Select/Hide/Delete + /// separator) ----------
     function getQuizTextByLang(q, lang) {
       if (lang === 'en') return (q.textEn && q.textEn.trim()) ? q.textEn : (q.text || '');
       return (q.text && q.text.trim()) ? q.text : (q.textEn || '');
@@ -968,8 +998,8 @@
       const rawEn = document.getElementById('new-quiz-input-en').value.trim();
       const rawTh = document.getElementById('new-quiz-input-th').value.trim();
       if (!rawEn && !rawTh) return alert('กรุณากรอกโจทย์อย่างน้อย 1 ภาษาครับ');
-      const cardsEn = rawEn ? rawEn.split('/*/').map(s => s.trim()).filter(Boolean) : [];
-      const cardsTh = rawTh ? rawTh.split('/*/').map(s => s.trim()).filter(Boolean) : [];
+      const cardsEn = rawEn ? rawEn.split('///').map(s => s.trim()).filter(Boolean) : [];
+      const cardsTh = rawTh ? rawTh.split('///').map(s => s.trim()).filter(Boolean) : [];
       const maxLen = Math.max(cardsEn.length, cardsTh.length);
       if (!ch.quizzes) ch.quizzes = [];
       let added = 0;
@@ -1131,7 +1161,7 @@
       if (!document.getElementById('learn-overlay').classList.contains('hidden')) renderLearnCard();
     }
 
-    // ==================== LEARN MODE (Drag & Drop + Multi [ ] Support) ====================
+    // ==================== LEARN MODE (Drag & Drop + Paste + Multi [ ] Support) ====================
     function handleLearnDrop(e) {
       e.preventDefault();
       document.getElementById('learn-overlay').classList.remove('ring-4', 'ring-blue-500/60', 'ring-inset');
@@ -1197,7 +1227,7 @@
         btnR.classList.remove('hidden'); btnS.classList.remove('hidden');
         btnR.textContent = `▶️ เล่นต่อ (ข้อ ${s.index + 1}/${s.queue.length})`;
         info.textContent = `มีรอบที่ค้างไว้: ข้อ ${s.index + 1} จาก ${s.queue.length}`;
-      } else { btnR.classList.add('hidden'); btnS.classList.add('hidden'); info.textContent = 'ค่าเริ่มต้นภาษาอังกฤษ (EN) • สลับ EN/TH ได้ทันทีขณะทบทวน • ลากไฟล์รูปมาวางทับการ์ดได้'; }
+      } else { btnR.classList.add('hidden'); btnS.classList.add('hidden'); info.textContent = 'ค่าเริ่มต้นภาษาอังกฤษ (EN) • สลับ EN/TH ได้ทันที • ลากรูปมาวางหรือครอปแล้วกด Ctrl+V ได้'; }
     }
     function resetLearnProgress() { getActive().learnState = null; syncToServer(); updateLearnResumeBanner(getActive()); }
     function openLearnMode(mode, customQueue = null) {
@@ -1286,6 +1316,7 @@
       if (learnShowingResult) {
         const k = e.key.toLowerCase();
         if (k === 'q') { e.preventDefault(); prevLearnCard(); }
+        else if (k === 'd') { e.preventDefault(); nextLearnCard(); }
         else if (k === 'w') { e.preventDefault(); toggleLearnStar(); }
         else if (k === 'e') { e.preventDefault(); toggleLearnWarn(); }
         else if (k === 'r') { e.preventDefault(); toggleLearnMemoBox(); }
