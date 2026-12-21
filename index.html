@@ -325,6 +325,7 @@
       <button onmousedown="event.preventDefault()" onclick="applyHighlight('hl-blue'); hideContextMenu()" class="px-2.5 py-1.5 rounded-lg bg-blue-900/90 hover:bg-blue-700 text-blue-200 font-medium">ฟ้า</button>
       <button onmousedown="event.preventDefault()" onclick="applyHighlight('hl-pink'); hideContextMenu()" class="px-2.5 py-1.5 rounded-lg bg-pink-900/90 hover:bg-pink-700 text-pink-200 font-medium">ชมพู</button>
       <button onmousedown="event.preventDefault()" onclick="removeHighlight(); hideContextMenu()" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300">ล้าง</button>
+      <button onmousedown="event.preventDefault()" onclick="searchSelectedText(); hideContextMenu()" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-medium">🔍 ค้นหา</button>
     </div>
     <div id="ctx-image-group" class="flex items-center gap-1">
       <button onclick="insertImageAtContext(); hideContextMenu()" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium">🖼️ เพิ่มรูปภาพตรงนี้</button>
@@ -420,6 +421,7 @@
             <button onclick="toggleLearnMemoBox()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-medium flex items-center gap-1 transition"><span>📝 โน้ต</span><span class="text-slate-400 font-bold">[R]</span></button>
             <button onclick="openQuizImageModal(learnQueue[learnIndex]?.qid)" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-medium transition">🖼️ รูป</button>
             <button onclick="toggleLearnEditBox()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-medium transition">⚙️ แก้ไข</button>
+            <button onclick="deleteCurrentLearnCard()" class="px-2.5 py-1.5 rounded-lg bg-red-900/60 hover:bg-red-800 text-red-200 text-[11px] font-medium transition">🗑️ ลบการ์ด</button>
           </div>
           <div class="flex items-center gap-3">
             <button id="learn-skip-btn" onclick="submitLearnAnswer(true)" class="text-sm font-semibold text-[#a8b1ff] hover:text-white transition">Don't know?</button>
@@ -446,8 +448,8 @@
         <div class="space-y-1.5 text-xs">
           <span class="text-zinc-400 font-semibold">แสดงรูปภาพในส่วนไหน?</span>
           <div class="flex gap-4 pt-1">
-            <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="q-img-pos" value="question" checked class="accent-blue-500"><span>แสดงในส่วน <strong>คำถาม (ก่อนเฉลย)</strong></span></label>
-            <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="q-img-pos" value="answer" class="accent-blue-500"><span>แสดงในส่วน <strong>เฉลย (หลังเฉลย)</strong></span></label>
+            <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="q-img-pos" value="question" class="accent-blue-500"><span>แสดงในส่วน <strong>คำถาม (ก่อนเฉลย)</strong></span></label>
+            <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="q-img-pos" value="answer" checked class="accent-blue-500"><span>แสดงในส่วน <strong>เฉลย (หลังเฉลย)</strong></span></label>
           </div>
         </div>
         <div class="pt-2 border-t border-zinc-800 space-y-2">
@@ -904,6 +906,26 @@
     function deleteImg(b) { pushHistory(); b.closest('.img-wrapper').remove(); getActive().renderedHtml = document.getElementById('note-view').innerHTML; syncToServer(); }
     function bindImageWrappers() { const v = document.getElementById('note-view'); v.querySelectorAll('.img-wrapper').forEach(w => { w.draggable = true; w.contentEditable = false; w.addEventListener('dragstart', () => { draggedImgWrapper = w; w.classList.add('opacity-50'); }); w.addEventListener('dragend', () => { w.classList.remove('opacity-50'); draggedImgWrapper = null; getActive().renderedHtml = v.innerHTML; syncToServer(); }); }); }
     document.getElementById('note-view').addEventListener('dragover', e => { if (!draggedImgWrapper) return; e.preventDefault(); const v = document.getElementById('note-view'), t = e.target.closest('p,li,h1,h2,h3,h4,hr,.img-wrapper'); if (t && t !== draggedImgWrapper && v.contains(t)) { const r = t.getBoundingClientRect(); t.parentNode.insertBefore(draggedImgWrapper, e.clientY < r.top + r.height/2 ? t : t.nextSibling); } });
+    // Intercept external image drops from web/desktop so they wrap properly in .img-wrapper
+    document.getElementById('note-view').addEventListener('drop', e => {
+      if (draggedImgWrapper) return;
+      const file = e.dataTransfer?.files?.[0];
+      if (file && file.type.startsWith('image/')) {
+        e.preventDefault();
+        const r = new FileReader();
+        r.onload = ev => { pushHistory(); insertImageNode(createImageElement(ev.target.result)); };
+        r.readAsDataURL(file);
+        return;
+      }
+      const html = e.dataTransfer?.getData('text/html') || '';
+      const imgMatch = html.match(/<img[^>]+src="([^"]+)"/i);
+      const url = imgMatch ? imgMatch[1] : (e.dataTransfer?.getData('text/uri-list') || e.dataTransfer?.getData('text/plain') || '').trim();
+      if (url && (url.startsWith('http') || url.startsWith('data:image'))) {
+        e.preventDefault();
+        pushHistory();
+        insertImageNode(createImageElement(url));
+      }
+    });
     document.getElementById('note-view').addEventListener('mousedown', e => { const b = e.target.closest('p,li,h1,h2,h3,h4,hr,.img-wrapper'); if (b) targetNodeForImage = b; });
 
     // Paste image support (works in both Note Mode & Learn Mode after cropping)
@@ -939,7 +961,7 @@
     function insertImageAtContext() { document.getElementById('img-upload-input').click(); }
     function handleImageUpload(e) { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = ev => { pushHistory(); insertImageNode(createImageElement(ev.target.result)); e.target.value = ''; }; r.readAsDataURL(f); }
 
-    document.getElementById('note-view').addEventListener('contextmenu', e => { e.preventDefault(); const b = e.target.closest('p,li,h1,h2,h3,h4,hr,.img-wrapper'); if (b) targetNodeForImage = b; const hasSel = window.getSelection() && !window.getSelection().isCollapsed; document.getElementById('ctx-highlight-group').classList.toggle('hidden', !hasSel); document.getElementById('ctx-image-group').classList.toggle('hidden', hasSel); const m = document.getElementById('context-menu'); m.style.left = Math.min(e.clientX, window.innerWidth - 280) + 'px'; m.style.top = Math.min(e.clientY, window.innerHeight - 50) + 'px'; m.classList.remove('hidden'); });
+    document.getElementById('note-view').addEventListener('contextmenu', e => { e.preventDefault(); const b = e.target.closest('p,li,h1,h2,h3,h4,hr,.img-wrapper'); if (b) targetNodeForImage = b; const hasSel = window.getSelection() && !window.getSelection().isCollapsed; document.getElementById('ctx-highlight-group').classList.toggle('hidden', !hasSel); document.getElementById('ctx-image-group').classList.toggle('hidden', hasSel); const m = document.getElementById('context-menu'); m.style.left = Math.min(e.clientX, window.innerWidth - 330) + 'px'; m.style.top = Math.min(e.clientY, window.innerHeight - 50) + 'px'; m.classList.remove('hidden'); });
 
     let selTimer = null;
     document.addEventListener('selectionchange', () => {
@@ -957,7 +979,7 @@
         document.getElementById('ctx-highlight-group').classList.remove('hidden');
         document.getElementById('ctx-image-group').classList.add('hidden');
         const m = document.getElementById('context-menu');
-        m.style.left = Math.max(10, Math.min(rect.left, window.innerWidth - 280)) + 'px';
+        m.style.left = Math.max(10, Math.min(rect.left, window.innerWidth - 330)) + 'px';
         m.style.top = Math.max(10, rect.top - 48) + 'px';
         m.classList.remove('hidden');
       }, 220);
@@ -987,6 +1009,12 @@
       }
       sel.removeAllRanges();
     }
+    function searchSelectedText() {
+      const text = window.getSelection()?.toString().trim();
+      if (!text) return;
+      navigator.clipboard?.writeText(text).catch(() => {});
+      window.open('https://www.google.com/search?q=' + encodeURIComponent(text), '_blank', 'noopener');
+    }
 
     // ---------- Quiz (Dual Language + Select/Hide/Delete + /// separator) ----------
     function getQuizTextByLang(q, lang) {
@@ -1006,7 +1034,7 @@
       for (let i = 0; i < maxLen; i++) {
         const en = cardsEn[i] || '', th = cardsTh[i] || '';
         if ((en.includes('[') && en.includes(']')) || (th.includes('[') && th.includes(']'))) {
-          ch.quizzes.push({ id: 'q_' + Date.now() + '_' + Math.random().toString(36).slice(2,6), text: th || en, textEn: en || '', accepted: {}, starred: false, frequentWrong: false, hidden: false, memo: '', image: '', imagePos: 'question' });
+          ch.quizzes.push({ id: 'q_' + Date.now() + '_' + Math.random().toString(36).slice(2,6), text: th || en, textEn: en || '', accepted: {}, starred: false, frequentWrong: false, hidden: false, memo: '', image: '', imagePos: 'answer' });
           added++;
         }
       }
@@ -1138,7 +1166,9 @@
       const prev = document.getElementById('quiz-img-preview'), rem = document.getElementById('quiz-img-remove-btn');
       if (tempQuizImgSrc) { prev.src = tempQuizImgSrc; prev.classList.remove('hidden'); rem.classList.remove('hidden'); }
       else { prev.classList.add('hidden'); rem.classList.add('hidden'); }
-      document.querySelector(`input[name="q-img-pos"][value="${q.imagePos || 'question'}"]`).checked = true;
+      // Default เป็น 'answer' (หลังเฉลย) เสมอเมื่อใส่รูปใหม่
+      const defaultPos = droppedSrc ? 'answer' : (q.imagePos || 'answer');
+      document.querySelector(`input[name="q-img-pos"][value="${defaultPos}"]`).checked = true;
       document.getElementById('quiz-img-apply-list').innerHTML = ch.quizzes.filter(x => x.id !== qid).map(x => `
         <label class="flex items-center justify-between gap-2 cursor-pointer hover:bg-zinc-800/60 p-1 rounded">
           <div class="flex items-center gap-2 truncate">
@@ -1156,9 +1186,18 @@
       const ch = getActive(), pos = document.querySelector('input[name="q-img-pos"]:checked').value;
       const mainQ = ch.quizzes.find(x => x.id === learnModalQuizId);
       if (mainQ) { mainQ.image = tempQuizImgSrc; mainQ.imagePos = pos; }
-      document.querySelectorAll('.apply-img-chk:checked').forEach(chk => { const tq = ch.quizzes.find(x => x.id === chk.value); if (tq) { tq.image = tempQuizImgSrc; tq.imagePos = pos; } });
-      syncToServer(); closeQuizImageModal(); renderActiveChapter();
-      if (!document.getElementById('learn-overlay').classList.contains('hidden')) renderLearnCard();
+      document.querySelectorAll('.apply-img-chk:checked').forEach(chk => {
+        const tq = ch.quizzes.find(x => x.id === chk.value);
+        if (tq) { tq.image = tempQuizImgSrc; tq.imagePos = pos; }
+      });
+      syncToServer();
+      closeQuizImageModal();
+      renderActiveChapter();
+      // ถ้าเปิดหน้า Learn Mode อยู่ ให้เลื่อนไปข้อถัดไปทันทีหลังบันทึกรูป
+      if (!document.getElementById('learn-overlay').classList.contains('hidden')) {
+        if (learnIndex < learnQueue.length - 1) learnIndex++;
+        renderLearnCard();
+      }
     }
 
     // ==================== LEARN MODE (Drag & Drop + Paste + Multi [ ] Support) ====================
@@ -1285,6 +1324,17 @@
     }
     function retryWrongOnly() { openLearnMode('custom', learnQueue.filter((_, i) => learnResults[i] === 'wrong')); }
     function prevLearnCard() { if (learnIndex > 0) { learnIndex--; renderLearnCard(); } }
+    function deleteCurrentLearnCard() {
+      const item = learnQueue[learnIndex];
+      if (!item) return;
+      if (!confirm('ยืนยันลบการ์ดคำถามนี้ถาวรใช่ไหม?')) return;
+      const ch = getActive();
+      ch.quizzes = ch.quizzes.filter(q => q.id !== item.qid);
+      learnQueue.splice(learnIndex, 1);
+      syncToServer();
+      if (learnIndex >= learnQueue.length && learnIndex > 0) learnIndex--;
+      renderLearnCard();
+    }
     function toggleLearnStar() { const it = learnQueue[learnIndex]; if (!it) return; const q = getActive().quizzes.find(x => x.id === it.qid); q.starred = !q.starred; syncToServer(); const sb = document.getElementById('learn-star-btn'); sb.innerHTML = `<span>${q.starred ? '★' : '☆'} ดาว</span><span class="text-slate-400 font-bold">[W]</span>`; sb.className = q.starred ? "px-2.5 py-1.5 rounded-lg bg-yellow-600 text-white text-[11px] font-medium flex items-center gap-1 transition" : "px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[11px] font-medium flex items-center gap-1 transition"; }
     function toggleLearnWarn() { const it = learnQueue[learnIndex]; if (!it) return; const q = getActive().quizzes.find(x => x.id === it.qid); q.frequentWrong = !q.frequentWrong; syncToServer(); const wb = document.getElementById('learn-warn-btn'); wb.className = q.frequentWrong ? "px-2.5 py-1.5 rounded-lg bg-red-600 text-white text-[11px] font-medium flex items-center gap-1 transition" : "px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[11px] font-medium flex items-center gap-1 transition"; }
     function toggleLearnMemoBox() { const box = document.getElementById('learn-memo-box'), s = box.classList.contains('hidden'); box.classList.toggle('hidden', !s); if (s && learnQueue[learnIndex]) { const q = getActive().quizzes.find(x => x.id === learnQueue[learnIndex].qid); document.getElementById('learn-memo-input').value = q?.memo || ''; document.getElementById('learn-memo-input').focus(); } }
