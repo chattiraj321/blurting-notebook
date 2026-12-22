@@ -317,7 +317,7 @@
     </main>
   </div>
 
-  <!-- Floating Highlight Menu (for Note & PDF Black Note Boxes) -->
+  <!-- Floating Highlight / Context Menu (for Note & PDF Black Note Boxes) -->
   <div id="context-menu" class="hidden fixed z-50 bg-zinc-900 border border-zinc-600 rounded-xl shadow-2xl p-1.5 text-xs flex items-center gap-1">
     <div id="ctx-highlight-group" class="flex items-center gap-1">
       <button onmousedown="event.preventDefault()" onclick="applyHighlight('hl-yellow'); hideContextMenu()" class="px-2.5 py-1.5 rounded-lg bg-yellow-900/90 hover:bg-yellow-700 text-yellow-200 font-medium">เหลือง</button>
@@ -329,10 +329,11 @@
     </div>
     <div id="ctx-image-group" class="flex items-center gap-1">
       <button onclick="insertImageAtContext(); hideContextMenu()" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium">🖼️ เพิ่มรูปภาพตรงนี้</button>
+      <button onclick="pasteImageFromClipboard(); hideContextMenu()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-medium">📋 วางรูปที่คัดลอก</button>
     </div>
   </div>
 
-  <!-- ==================== FULLSCREEN LEARN MODE OVERLAY (Drag & Drop + Paste Supported) ==================== -->
+  <!-- ==================== FULLSCREEN LEARN MODE OVERLAY ==================== -->
   <div id="learn-overlay"
     ondragover="event.preventDefault(); this.classList.add('ring-4','ring-blue-500/60','ring-inset');"
     ondragleave="if(event.target === this) this.classList.remove('ring-4','ring-blue-500/60','ring-inset');"
@@ -476,6 +477,27 @@
       pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
 
+    // ---------- Image Compression Helper (reduces MB images down to ~50-100 KB) ----------
+    function compressImageBlob(fileOrBlob, maxW = 1000, quality = 0.72) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            let w = img.width, h = img.height;
+            if (w > maxW) { h = Math.round((h * maxW) / w); w = maxW; }
+            canvas.width = w; canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = () => resolve(ev.target.result);
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(fileOrBlob);
+      });
+    }
+
     // ---------- IndexedDB helper for large PDF binary files ----------
     const pdfDbName = 'blurting_pdf_store';
     function openPdfDB() {
@@ -559,14 +581,18 @@
     }
 
     async function loadData() {
+      const statusEl = document.getElementById('save-status');
       try {
-        document.getElementById('save-status').textContent = 'กำลังโหลดจาก Cloud...';
+        statusEl.textContent = 'กำลังโหลดจาก Cloud...';
         const snap = await docRef.get();
         if (snap.exists) {
           const data = snap.data();
-          localStorage.setItem('blurting_notebook_data', JSON.stringify(data));
+          const jsonStr = JSON.stringify(data);
+          try { localStorage.setItem('blurting_notebook_data', jsonStr); } catch (_) {}
           applyData(data);
-          document.getElementById('save-status').textContent = 'ซิงค์ Cloud แล้ว ✓';
+          const kb = Math.round(new Blob([jsonStr]).size / 1024);
+          statusEl.textContent = `ซิงค์ Cloud แล้ว ✓ (${kb}/1024 KB)`;
+          statusEl.className = 'text-xs text-emerald-400 hidden sm:inline';
         } else {
           const saved = localStorage.getItem('blurting_notebook_data');
           const initialData = saved ? JSON.parse(saved) : {
@@ -575,7 +601,8 @@
           };
           applyData(initialData);
           await docRef.set(initialData);
-          document.getElementById('save-status').textContent = 'ซิงค์ Cloud แล้ว ✓';
+          statusEl.textContent = 'ซิงค์ Cloud แล้ว ✓';
+          statusEl.className = 'text-xs text-emerald-400 hidden sm:inline';
         }
       } catch (err) {
         console.error('Firestore load error:', err);
@@ -585,20 +612,41 @@
           chapters: [{ id: 'ch_welcome', folderId: 'f_default', title: 'บทเรียนแรก', content: '# ยินดีต้อนรับสู่สมุดจด Blurting\nกดปุ่ม **แก้ไข** เพื่อเริ่มจดได้ทันที', renderedHtml: '', drawingData: '', pdfAnnotations: {}, quizzes: [] }]
         };
         applyData(fallbackData);
-        document.getElementById('save-status').textContent = 'ออฟไลน์ (บันทึกในเครื่อง) ⚠️';
+        statusEl.textContent = 'ออฟไลน์ (บันทึกในเครื่อง) ⚠️';
+        statusEl.className = 'text-xs text-amber-400 font-semibold hidden sm:inline';
       }
     }
 
     async function syncToServer() {
       const payload = { folders, chapters };
-      document.getElementById('save-status').textContent = 'กำลังบันทึก...';
-      localStorage.setItem('blurting_notebook_data', JSON.stringify(payload));
+      const statusEl = document.getElementById('save-status');
+      const jsonStr = JSON.stringify(payload);
+      const sizeBytes = new Blob([jsonStr]).size;
+      const sizeKB = Math.round(sizeBytes / 1024);
+
+      statusEl.textContent = 'กำลังบันทึก...';
+      try {
+        localStorage.setItem('blurting_notebook_data', jsonStr);
+      } catch (storageErr) {
+        console.warn('localStorage เต็ม:', storageErr);
+      }
+
+      if (sizeBytes > 950000) {
+        statusEl.textContent = `⚠️ ข้อมูลใหญ่เกิน 1MB (${sizeKB} KB) — กด "สำรอง JSON" ทันที!`;
+        statusEl.className = 'text-xs text-red-400 font-bold hidden sm:inline';
+        return;
+      }
+
       try {
         await docRef.set(payload);
-        document.getElementById('save-status').textContent = 'บันทึกขึ้น Cloud แล้ว ✓';
+        statusEl.textContent = `บันทึก Cloud แล้ว ✓ (${sizeKB}/1024 KB)`;
+        statusEl.className = sizeBytes > 750000
+          ? 'text-xs text-amber-400 font-semibold hidden sm:inline'
+          : 'text-xs text-emerald-400 hidden sm:inline';
       } catch (err) {
         console.error('Firestore save error:', err);
-        document.getElementById('save-status').textContent = 'บันทึกในเครื่องแล้ว (Cloud ขัดข้อง) ⚠️';
+        statusEl.textContent = `บันทึกในเครื่องแล้ว (Cloud ขัดข้อง) ⚠️ [${sizeKB} KB]`;
+        statusEl.className = 'text-xs text-amber-400 font-semibold hidden sm:inline';
       }
     }
 
@@ -761,15 +809,12 @@
       getCurrentPageAnnotations().push({ id: 'pn_' + Date.now(), type: 'text', x: 40, y: 60, w: 280, h: 120, html: '• <strong>หัวข้อ:</strong> คลุมข้อความเพื่อไฮไลท์สีได้' });
       renderPdfAnnotations(); syncToServer();
     }
-    function handlePdfOverlayImgUpload(e) {
+    async function handlePdfOverlayImgUpload(e) {
       if (!pdfDoc) { alert('กรุณาอัปโหลดไฟล์ PDF ก่อนครับ'); return; }
       const file = e.target.files[0]; if (!file) return;
-      const r = new FileReader();
-      r.onload = ev => {
-        getCurrentPageAnnotations().push({ id: 'pi_' + Date.now(), type: 'image', x: 60, y: 80, w: 260, h: null, src: ev.target.result });
-        renderPdfAnnotations(); syncToServer(); e.target.value = '';
-      };
-      r.readAsDataURL(file);
+      const compressed = await compressImageBlob(file);
+      getCurrentPageAnnotations().push({ id: 'pi_' + Date.now(), type: 'image', x: 60, y: 80, w: 260, h: null, src: compressed });
+      renderPdfAnnotations(); syncToServer(); e.target.value = '';
     }
     function deletePdfAnnotation(id) {
       const ch = getActive(); if (!ch.pdfAnnotations || !ch.pdfAnnotations[pdfPageNum]) return;
@@ -907,14 +952,14 @@
     function bindImageWrappers() { const v = document.getElementById('note-view'); v.querySelectorAll('.img-wrapper').forEach(w => { w.draggable = true; w.contentEditable = false; w.addEventListener('dragstart', () => { draggedImgWrapper = w; w.classList.add('opacity-50'); }); w.addEventListener('dragend', () => { w.classList.remove('opacity-50'); draggedImgWrapper = null; getActive().renderedHtml = v.innerHTML; syncToServer(); }); }); }
     document.getElementById('note-view').addEventListener('dragover', e => { if (!draggedImgWrapper) return; e.preventDefault(); const v = document.getElementById('note-view'), t = e.target.closest('p,li,h1,h2,h3,h4,hr,.img-wrapper'); if (t && t !== draggedImgWrapper && v.contains(t)) { const r = t.getBoundingClientRect(); t.parentNode.insertBefore(draggedImgWrapper, e.clientY < r.top + r.height/2 ? t : t.nextSibling); } });
     // Intercept external image drops from web/desktop so they wrap properly in .img-wrapper
-    document.getElementById('note-view').addEventListener('drop', e => {
+    document.getElementById('note-view').addEventListener('drop', async e => {
       if (draggedImgWrapper) return;
       const file = e.dataTransfer?.files?.[0];
       if (file && file.type.startsWith('image/')) {
         e.preventDefault();
-        const r = new FileReader();
-        r.onload = ev => { pushHistory(); insertImageNode(createImageElement(ev.target.result)); };
-        r.readAsDataURL(file);
+        const compressed = await compressImageBlob(file);
+        pushHistory();
+        insertImageNode(createImageElement(compressed));
         return;
       }
       const html = e.dataTransfer?.getData('text/html') || '';
@@ -928,8 +973,8 @@
     });
     document.getElementById('note-view').addEventListener('mousedown', e => { const b = e.target.closest('p,li,h1,h2,h3,h4,hr,.img-wrapper'); if (b) targetNodeForImage = b; });
 
-    // Paste image support (works in both Note Mode & Learn Mode after cropping)
-    document.addEventListener('paste', e => {
+    // Paste image support (works in both Note Mode & Learn Mode with auto-compression)
+    document.addEventListener('paste', async e => {
       const items = (e.clipboardData || e.originalEvent.clipboardData)?.items;
       if (!items) return;
       const inLearn = !document.getElementById('learn-overlay').classList.contains('hidden');
@@ -941,16 +986,15 @@
             const item = learnQueue[learnIndex];
             if (!item) return;
             e.preventDefault();
-            const r = new FileReader();
-            r.onload = ev => openQuizImageModal(item.qid, ev.target.result);
-            r.readAsDataURL(it.getAsFile());
+            const compressed = await compressImageBlob(it.getAsFile());
+            openQuizImageModal(item.qid, compressed);
             return;
           }
           if (currentMode === 'note' && !v.classList.contains('hidden')) {
             e.preventDefault();
-            const r = new FileReader();
-            r.onload = ev => { pushHistory(); insertImageNode(createImageElement(ev.target.result)); };
-            r.readAsDataURL(it.getAsFile());
+            const compressed = await compressImageBlob(it.getAsFile());
+            pushHistory();
+            insertImageNode(createImageElement(compressed));
             return;
           }
         }
@@ -959,7 +1003,35 @@
 
     function triggerImageInsert(n) { if (n !== null) targetNodeForImage = n; document.getElementById('img-upload-input').click(); }
     function insertImageAtContext() { document.getElementById('img-upload-input').click(); }
-    function handleImageUpload(e) { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = ev => { pushHistory(); insertImageNode(createImageElement(ev.target.result)); e.target.value = ''; }; r.readAsDataURL(f); }
+    async function pasteImageFromClipboard() {
+      try {
+        if (!navigator.clipboard || !navigator.clipboard.read) {
+          alert('เบราว์เซอร์นี้ไม่รองรับการอ่านรูปจากปุ่ม กรุณากด Ctrl + V แทนครับ');
+          return;
+        }
+        const items = await navigator.clipboard.read();
+        for (const item of items) {
+          const imgType = item.types.find(t => t.startsWith('image/'));
+          if (imgType) {
+            const blob = await item.getType(imgType);
+            const compressed = await compressImageBlob(blob);
+            pushHistory();
+            insertImageNode(createImageElement(compressed));
+            return;
+          }
+        }
+        alert('ไม่พบรูปภาพในคลิปบอร์ดครับ (ลองคัดลอกรูปใหม่แล้วกดอีกครั้ง)');
+      } catch (err) {
+        alert('ไม่สามารถเข้าถึงคลิปบอร์ดได้ กรุณากดอนุญาต (Allow) หรือกด Ctrl + V แทนครับ');
+      }
+    }
+    async function handleImageUpload(e) {
+      const f = e.target.files[0]; if (!f) return;
+      const compressed = await compressImageBlob(f);
+      pushHistory();
+      insertImageNode(createImageElement(compressed));
+      e.target.value = '';
+    }
 
     document.getElementById('note-view').addEventListener('contextmenu', e => { e.preventDefault(); const b = e.target.closest('p,li,h1,h2,h3,h4,hr,.img-wrapper'); if (b) targetNodeForImage = b; const hasSel = window.getSelection() && !window.getSelection().isCollapsed; document.getElementById('ctx-highlight-group').classList.toggle('hidden', !hasSel); document.getElementById('ctx-image-group').classList.toggle('hidden', hasSel); const m = document.getElementById('context-menu'); m.style.left = Math.min(e.clientX, window.innerWidth - 330) + 'px'; m.style.top = Math.min(e.clientY, window.innerHeight - 50) + 'px'; m.classList.remove('hidden'); });
 
@@ -1079,10 +1151,14 @@
     }
     function handleCardDragOver(e, el) { e.preventDefault(); el.classList.add('drag-over'); }
     function handleCardDragLeave(el) { el.classList.remove('drag-over'); }
-    function handleCardDrop(e, qid, el) {
+    async function handleCardDrop(e, qid, el) {
       e.preventDefault(); el.classList.remove('drag-over');
       const file = e.dataTransfer?.files?.[0];
-      if (file && file.type.startsWith('image/')) { const r = new FileReader(); r.onload = ev => openQuizImageModal(qid, ev.target.result); r.readAsDataURL(file); return; }
+      if (file && file.type.startsWith('image/')) {
+        const compressed = await compressImageBlob(file);
+        openQuizImageModal(qid, compressed);
+        return;
+      }
       const imgUrl = e.dataTransfer?.getData('text/uri-list') || e.dataTransfer?.getData('text/plain');
       if (imgUrl && (imgUrl.startsWith('http') || imgUrl.startsWith('data:image'))) openQuizImageModal(qid, imgUrl);
     }
@@ -1166,7 +1242,6 @@
       const prev = document.getElementById('quiz-img-preview'), rem = document.getElementById('quiz-img-remove-btn');
       if (tempQuizImgSrc) { prev.src = tempQuizImgSrc; prev.classList.remove('hidden'); rem.classList.remove('hidden'); }
       else { prev.classList.add('hidden'); rem.classList.add('hidden'); }
-      // Default เป็น 'answer' (หลังเฉลย) เสมอเมื่อใส่รูปใหม่
       const defaultPos = droppedSrc ? 'answer' : (q.imagePos || 'answer');
       document.querySelector(`input[name="q-img-pos"][value="${defaultPos}"]`).checked = true;
       document.getElementById('quiz-img-apply-list').innerHTML = ch.quizzes.filter(x => x.id !== qid).map(x => `
@@ -1180,7 +1255,14 @@
       document.getElementById('quiz-img-modal').classList.remove('hidden');
     }
     function closeQuizImageModal() { document.getElementById('quiz-img-modal').classList.add('hidden'); }
-    function handleQuizImageUpload(e) { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = ev => { tempQuizImgSrc = ev.target.result; const p = document.getElementById('quiz-img-preview'); p.src = tempQuizImgSrc; p.classList.remove('hidden'); document.getElementById('quiz-img-remove-btn').classList.remove('hidden'); e.target.value = ''; }; r.readAsDataURL(f); }
+    async function handleQuizImageUpload(e) {
+      const f = e.target.files[0]; if (!f) return;
+      tempQuizImgSrc = await compressImageBlob(f);
+      const p = document.getElementById('quiz-img-preview');
+      p.src = tempQuizImgSrc; p.classList.remove('hidden');
+      document.getElementById('quiz-img-remove-btn').classList.remove('hidden');
+      e.target.value = '';
+    }
     function removeQuizImage() { tempQuizImgSrc = ''; document.getElementById('quiz-img-preview').classList.add('hidden'); document.getElementById('quiz-img-remove-btn').classList.add('hidden'); }
     function saveQuizImageModal() {
       const ch = getActive(), pos = document.querySelector('input[name="q-img-pos"]:checked').value;
@@ -1193,24 +1275,22 @@
       syncToServer();
       closeQuizImageModal();
       renderActiveChapter();
-      // ถ้าเปิดหน้า Learn Mode อยู่ ให้เลื่อนไปข้อถัดไปทันทีหลังบันทึกรูป
       if (!document.getElementById('learn-overlay').classList.contains('hidden')) {
         if (learnIndex < learnQueue.length - 1) learnIndex++;
         renderLearnCard();
       }
     }
 
-    // ==================== LEARN MODE (Drag & Drop + Paste + Multi [ ] Support) ====================
-    function handleLearnDrop(e) {
+    // ==================== LEARN MODE ====================
+    async function handleLearnDrop(e) {
       e.preventDefault();
       document.getElementById('learn-overlay').classList.remove('ring-4', 'ring-blue-500/60', 'ring-inset');
       const item = learnQueue[learnIndex];
       if (!item) return;
       const file = e.dataTransfer?.files?.[0];
       if (file && file.type.startsWith('image/')) {
-        const r = new FileReader();
-        r.onload = ev => openQuizImageModal(item.qid, ev.target.result);
-        r.readAsDataURL(file);
+        const compressed = await compressImageBlob(file);
+        openQuizImageModal(item.qid, compressed);
         return;
       }
       const imgUrl = e.dataTransfer?.getData('text/uri-list') || e.dataTransfer?.getData('text/plain');
