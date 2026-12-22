@@ -157,6 +157,7 @@
             <button id="tab-btn-pdf" onclick="switchMode('pdf')" class="px-3 py-1 rounded-md text-zinc-400 hover:text-white transition">📄 PDF</button>
             <button id="tab-btn-quiz" onclick="switchMode('quiz')" class="px-3 py-1 rounded-md text-zinc-400 hover:text-white transition">✍️ ฝึกทบทวน (<span id="quiz-count">0</span>)</button>
           </div>
+          <span id="chapter-img-count" class="px-2.5 py-1 rounded-md bg-zinc-900 border border-zinc-800 text-xs text-blue-300 font-medium" title="จำนวนรูปภาพในบทนี้">🖼️ บทนี้ 0 รูป</span>
           <button onclick="deleteCurrentChapter()" class="px-2 py-1 text-xs text-red-400 hover:bg-red-950 rounded transition">🗑️</button>
         </div>
       </div>
@@ -603,6 +604,23 @@
     // PDF Viewer State
     let pdfDoc = null, pdfPageNum = 1, pdfScale = 1.2;
 
+    function updateChapterImageCount(ch = getActive()) {
+      const badge = document.getElementById('chapter-img-count');
+      if (!badge || !ch) return;
+      const noteHtml = ch.renderedHtml || '';
+      const noteCount = (noteHtml.match(/<img\b/gi) || []).length;
+      const quizCount = (ch.quizzes || []).filter(q => q.image).length;
+      let pdfCount = 0;
+      if (ch.pdfAnnotations) {
+        Object.values(ch.pdfAnnotations).forEach(arr => {
+          pdfCount += (arr || []).filter(a => a.type === 'image').length;
+        });
+      }
+      const total = noteCount + quizCount + pdfCount;
+      badge.textContent = `🖼️ บทนี้ ${total} รูป`;
+      badge.title = `สมุดจด: ${noteCount} | การ์ด: ${quizCount} | PDF: ${pdfCount}`;
+    }
+
     function applyData(data) {
       if (Array.isArray(data)) {
         chapters = data;
@@ -612,11 +630,20 @@
         folders = data.folders || [{ id: 'f_default', name: 'ทั่วไป (General)', collapsed: false }];
         chapters = data.chapters || [];
       }
-      if (chapters.length > 0 && (!activeId || !chapters.some(c => c.id === activeId))) {
+
+      const savedChId = localStorage.getItem('blurting_last_chapter');
+      const savedMode = localStorage.getItem('blurting_last_mode');
+
+      if (savedChId && chapters.some(c => c.id === savedChId)) {
+        activeId = savedChId;
+      } else if (chapters.length > 0 && (!activeId || !chapters.some(c => c.id === activeId))) {
         activeId = chapters[0].id;
       }
       renderSidebar();
       renderActiveChapter();
+      if (savedMode && ['note', 'pdf', 'quiz'].includes(savedMode)) {
+        switchMode(savedMode);
+      }
     }
 
     async function loadData() {
@@ -625,13 +652,20 @@
         statusEl.textContent = 'กำลังโหลดจาก Cloud...';
         const snap = await docRef.get();
         if (snap.exists) {
-          const data = snap.data();
-          const jsonStr = JSON.stringify(data);
-          try { localStorage.setItem('blurting_notebook_data', jsonStr); } catch (_) {}
-          applyData(data);
-          const kb = Math.round(new Blob([jsonStr]).size / 1024);
-          statusEl.textContent = `ซิงค์ Cloud แล้ว ✓ (${kb}/1024 KB)`;
-          statusEl.className = 'text-xs text-emerald-400 hidden sm:inline';
+          const cloudData = snap.data();
+          const localStr = localStorage.getItem('blurting_notebook_data');
+          if (localStorage.getItem('blurting_unsynced') === '1' && localStr) {
+            applyData(JSON.parse(localStr));
+            statusEl.textContent = '⚠️ โหลดข้อมูลล่าสุดจากเครื่อง (รอซิงค์ขึ้น Cloud)';
+            statusEl.className = 'text-xs text-amber-400 font-semibold hidden sm:inline';
+          } else {
+            const jsonStr = JSON.stringify(cloudData);
+            try { localStorage.setItem('blurting_notebook_data', jsonStr); } catch (_) {}
+            applyData(cloudData);
+            const kb = Math.round(new Blob([jsonStr]).size / 1024);
+            statusEl.textContent = `ซิงค์ Cloud แล้ว ✓ (${kb}/1024 KB)`;
+            statusEl.className = 'text-xs text-emerald-400 hidden sm:inline';
+          }
         } else {
           const saved = localStorage.getItem('blurting_notebook_data');
           const initialData = saved ? JSON.parse(saved) : {
@@ -663,7 +697,10 @@
       const sizeBytes = new Blob([jsonStr]).size;
       const sizeKB = Math.round(sizeBytes / 1024);
 
+      updateChapterImageCount();
+
       statusEl.textContent = 'กำลังบันทึก...';
+      localStorage.setItem('blurting_unsynced', '1');
       try {
         localStorage.setItem('blurting_notebook_data', jsonStr);
       } catch (storageErr) {
@@ -678,6 +715,7 @@
 
       try {
         await docRef.set(payload);
+        localStorage.removeItem('blurting_unsynced');
         statusEl.textContent = `บันทึก Cloud แล้ว ✓ (${sizeKB}/1024 KB)`;
         statusEl.className = sizeBytes > 750000
           ? 'text-xs text-amber-400 font-semibold hidden sm:inline'
@@ -726,6 +764,7 @@
     function addChapter(fid) {
       const c = { id: 'ch_' + Date.now(), folderId: fid, title: `บทใหม่`, content: '', renderedHtml: '', drawingData: '', pdfAnnotations: {}, quizzes: [] };
       chapters.push(c); activeId = c.id;
+      localStorage.setItem('blurting_last_chapter', c.id);
       syncToServer(); renderSidebar(); renderActiveChapter();
     }
     function renderSidebar() {
@@ -750,6 +789,7 @@
     }
 
     function selectChapter(id) {
+      localStorage.setItem('blurting_last_chapter', id);
       activeId = id; undoStack = []; redoStack = []; targetNodeForImage = null; isDirectEditing = false;
       selectedQuizIds.clear();
       document.getElementById('note-view').contentEditable = 'false';
@@ -768,14 +808,16 @@
       const hiddenCount = (ch.quizzes || []).filter(q => q.hidden).length;
       document.getElementById('quiz-count').textContent = activeQuizzes.length;
       document.getElementById('hidden-count').textContent = hiddenCount;
+      updateChapterImageCount(ch);
       updateLearnResumeBanner(ch);
       renderQuizzes(ch);
       setTimeout(() => resizeAndLoadCanvas(ch.drawingData || ''), 50);
       if (currentMode === 'pdf') loadChapterPdf(ch.id);
     }
     function renameChapter(t) { const ch = getActive(); if (!ch) return; ch.title = t; syncToServer(); renderSidebar(); }
-    function deleteCurrentChapter() { if (chapters.length <= 1) return alert('ต้องเหลืออย่างน้อย 1 บทครับ'); if (!confirm('ต้องการลบบทนี้ใช่ไหม?')) return; chapters = chapters.filter(c => c.id !== activeId); activeId = chapters[0].id; syncToServer(); renderSidebar(); renderActiveChapter(); }
+    function deleteCurrentChapter() { if (chapters.length <= 1) return alert('ต้องเหลืออย่างน้อย 1 บทครับ'); if (!confirm('ต้องการลบบทนี้ใช่ไหม?')) return; chapters = chapters.filter(c => c.id !== activeId); activeId = chapters[0].id; localStorage.setItem('blurting_last_chapter', activeId); syncToServer(); renderSidebar(); renderActiveChapter(); }
     function switchMode(m) {
+      localStorage.setItem('blurting_last_mode', m);
       currentMode = m;
       document.getElementById('mode-note').classList.toggle('hidden', m !== 'note');
       document.getElementById('mode-pdf').classList.toggle('hidden', m !== 'pdf');
