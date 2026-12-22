@@ -9,6 +9,8 @@
   <!-- Firebase Compat SDKs -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <!-- Supabase JS SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- PDF.js for PDF rendering -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
@@ -477,8 +479,8 @@
       pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
 
-    // ---------- Image Compression Helper (reduces MB images down to ~50-100 KB) ----------
-    function compressImageBlob(fileOrBlob, maxW = 1000, quality = 0.72) {
+    // ---------- Image Compression Helper ----------
+    function compressImageBlob(fileOrBlob, maxW = 1200, quality = 0.8) {
       return new Promise((resolve) => {
         const reader = new FileReader();
         reader.onload = (ev) => {
@@ -496,6 +498,43 @@
         };
         reader.readAsDataURL(fileOrBlob);
       });
+    }
+
+    // ---------- Supabase Storage Configuration ----------
+    const SUPABASE_URL = 'https://ihbabtikeqgiafqihbbx.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImloYmFidGlrZXFnaWFmcWloYmJ4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc0NzIyNzgsImV4cCI6MjExMzA0ODI3OH0.IKHbXlCfDEj6shBP8MHXDZdn4gLjilwtDmR47ZwGywY';
+    const SUPABASE_BUCKET = 'slide-images';
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // Upload image to Supabase Storage and return short public URL
+    async function uploadImageToSupabase(fileOrBlob) {
+      const statusEl = document.getElementById('save-status');
+      const prevText = statusEl.textContent;
+      statusEl.textContent = '⏳ กำลังอัปโหลดรูปขึ้น Supabase...';
+      try {
+        const compressedDataUrl = await compressImageBlob(fileOrBlob, 1200, 0.8);
+        const res = await fetch(compressedDataUrl);
+        const blob = await res.blob();
+
+        const fileName = `img_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`;
+        const { error } = await supabaseClient.storage
+          .from(SUPABASE_BUCKET)
+          .upload(fileName, blob, { contentType: 'image/jpeg', upsert: false });
+
+        if (error) throw error;
+
+        const { data } = supabaseClient.storage
+          .from(SUPABASE_BUCKET)
+          .getPublicUrl(fileName);
+
+        statusEl.textContent = 'อัปโหลดรูปสำเร็จ ✓';
+        return data.publicUrl;
+      } catch (err) {
+        console.error('Supabase upload error:', err);
+        alert('อัปโหลดขึ้น Supabase ไม่สำเร็จ (ตรวจสอบ Policy ใน bucket slide-images): ' + (err.message || err));
+        statusEl.textContent = prevText;
+        return await compressImageBlob(fileOrBlob, 1000, 0.7);
+      }
     }
 
     // ---------- IndexedDB helper for large PDF binary files ----------
@@ -812,8 +851,8 @@
     async function handlePdfOverlayImgUpload(e) {
       if (!pdfDoc) { alert('กรุณาอัปโหลดไฟล์ PDF ก่อนครับ'); return; }
       const file = e.target.files[0]; if (!file) return;
-      const compressed = await compressImageBlob(file);
-      getCurrentPageAnnotations().push({ id: 'pi_' + Date.now(), type: 'image', x: 60, y: 80, w: 260, h: null, src: compressed });
+      const uploadedUrl = await uploadImageToSupabase(file);
+      getCurrentPageAnnotations().push({ id: 'pi_' + Date.now(), type: 'image', x: 60, y: 80, w: 260, h: null, src: uploadedUrl });
       renderPdfAnnotations(); syncToServer(); e.target.value = '';
     }
     function deletePdfAnnotation(id) {
@@ -951,15 +990,15 @@
     function deleteImg(b) { pushHistory(); b.closest('.img-wrapper').remove(); getActive().renderedHtml = document.getElementById('note-view').innerHTML; syncToServer(); }
     function bindImageWrappers() { const v = document.getElementById('note-view'); v.querySelectorAll('.img-wrapper').forEach(w => { w.draggable = true; w.contentEditable = false; w.addEventListener('dragstart', () => { draggedImgWrapper = w; w.classList.add('opacity-50'); }); w.addEventListener('dragend', () => { w.classList.remove('opacity-50'); draggedImgWrapper = null; getActive().renderedHtml = v.innerHTML; syncToServer(); }); }); }
     document.getElementById('note-view').addEventListener('dragover', e => { if (!draggedImgWrapper) return; e.preventDefault(); const v = document.getElementById('note-view'), t = e.target.closest('p,li,h1,h2,h3,h4,hr,.img-wrapper'); if (t && t !== draggedImgWrapper && v.contains(t)) { const r = t.getBoundingClientRect(); t.parentNode.insertBefore(draggedImgWrapper, e.clientY < r.top + r.height/2 ? t : t.nextSibling); } });
-    // Intercept external image drops from web/desktop so they wrap properly in .img-wrapper
+    // Intercept external image drops from web/desktop and upload to Supabase
     document.getElementById('note-view').addEventListener('drop', async e => {
       if (draggedImgWrapper) return;
       const file = e.dataTransfer?.files?.[0];
       if (file && file.type.startsWith('image/')) {
         e.preventDefault();
-        const compressed = await compressImageBlob(file);
+        const uploadedUrl = await uploadImageToSupabase(file);
         pushHistory();
-        insertImageNode(createImageElement(compressed));
+        insertImageNode(createImageElement(uploadedUrl));
         return;
       }
       const html = e.dataTransfer?.getData('text/html') || '';
@@ -973,7 +1012,7 @@
     });
     document.getElementById('note-view').addEventListener('mousedown', e => { const b = e.target.closest('p,li,h1,h2,h3,h4,hr,.img-wrapper'); if (b) targetNodeForImage = b; });
 
-    // Paste image support (works in both Note Mode & Learn Mode with auto-compression)
+    // Paste image support (uploads directly to Supabase Storage)
     document.addEventListener('paste', async e => {
       const items = (e.clipboardData || e.originalEvent.clipboardData)?.items;
       if (!items) return;
@@ -986,15 +1025,15 @@
             const item = learnQueue[learnIndex];
             if (!item) return;
             e.preventDefault();
-            const compressed = await compressImageBlob(it.getAsFile());
-            openQuizImageModal(item.qid, compressed);
+            const uploadedUrl = await uploadImageToSupabase(it.getAsFile());
+            openQuizImageModal(item.qid, uploadedUrl);
             return;
           }
           if (currentMode === 'note' && !v.classList.contains('hidden')) {
             e.preventDefault();
-            const compressed = await compressImageBlob(it.getAsFile());
+            const uploadedUrl = await uploadImageToSupabase(it.getAsFile());
             pushHistory();
-            insertImageNode(createImageElement(compressed));
+            insertImageNode(createImageElement(uploadedUrl));
             return;
           }
         }
@@ -1014,9 +1053,9 @@
           const imgType = item.types.find(t => t.startsWith('image/'));
           if (imgType) {
             const blob = await item.getType(imgType);
-            const compressed = await compressImageBlob(blob);
+            const uploadedUrl = await uploadImageToSupabase(blob);
             pushHistory();
-            insertImageNode(createImageElement(compressed));
+            insertImageNode(createImageElement(uploadedUrl));
             return;
           }
         }
@@ -1027,9 +1066,9 @@
     }
     async function handleImageUpload(e) {
       const f = e.target.files[0]; if (!f) return;
-      const compressed = await compressImageBlob(f);
+      const uploadedUrl = await uploadImageToSupabase(f);
       pushHistory();
-      insertImageNode(createImageElement(compressed));
+      insertImageNode(createImageElement(uploadedUrl));
       e.target.value = '';
     }
 
@@ -1155,8 +1194,8 @@
       e.preventDefault(); el.classList.remove('drag-over');
       const file = e.dataTransfer?.files?.[0];
       if (file && file.type.startsWith('image/')) {
-        const compressed = await compressImageBlob(file);
-        openQuizImageModal(qid, compressed);
+        const uploadedUrl = await uploadImageToSupabase(file);
+        openQuizImageModal(qid, uploadedUrl);
         return;
       }
       const imgUrl = e.dataTransfer?.getData('text/uri-list') || e.dataTransfer?.getData('text/plain');
@@ -1257,7 +1296,7 @@
     function closeQuizImageModal() { document.getElementById('quiz-img-modal').classList.add('hidden'); }
     async function handleQuizImageUpload(e) {
       const f = e.target.files[0]; if (!f) return;
-      tempQuizImgSrc = await compressImageBlob(f);
+      tempQuizImgSrc = await uploadImageToSupabase(f);
       const p = document.getElementById('quiz-img-preview');
       p.src = tempQuizImgSrc; p.classList.remove('hidden');
       document.getElementById('quiz-img-remove-btn').classList.remove('hidden');
@@ -1289,8 +1328,8 @@
       if (!item) return;
       const file = e.dataTransfer?.files?.[0];
       if (file && file.type.startsWith('image/')) {
-        const compressed = await compressImageBlob(file);
-        openQuizImageModal(item.qid, compressed);
+        const uploadedUrl = await uploadImageToSupabase(file);
+        openQuizImageModal(item.qid, uploadedUrl);
         return;
       }
       const imgUrl = e.dataTransfer?.getData('text/uri-list') || e.dataTransfer?.getData('text/plain');
