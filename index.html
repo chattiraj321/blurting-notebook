@@ -29,6 +29,8 @@
     .note-render hr { border-color: #27272a; margin: 1.2em 0; }
     .note-render sup { font-size: 0.72em; vertical-align: super; line-height: 0; }
     .note-render sub { font-size: 0.72em; vertical-align: sub; line-height: 0; }
+    .note-render a.note-link { color: #60a5fa; text-decoration: underline; cursor: pointer; }
+    .note-render a.note-link:hover { color: #93c5fd; }
 
     .img-wrapper { display: block; position: relative; margin: 0.85em 0; width: 60%; min-width: 120px; max-width: 100%; resize: both; overflow: hidden; border: 1px dashed transparent; border-radius: 0.5rem; cursor: grab; user-select: none; }
     .img-wrapper:hover { border-color: #60a5fa; background-color: rgba(39, 39, 42, 0.3); }
@@ -190,7 +192,8 @@
             <input type="color" id="draw-color-picker" value="#facc15" onchange="updateDrawColor(this.value)" class="w-6 h-6 rounded bg-transparent border border-zinc-700 cursor-pointer" title="เลือกสีปากกา">
             <button id="btn-draw-clear" onclick="clearDrawing()" class="hidden px-2 py-1 rounded bg-red-950/70 hover:bg-red-900 text-red-300 border border-red-800" title="ล้างลายเส้นทั้งหมด">ล้างเส้น</button>
           </div>
-          <div class="flex gap-1.5">
+          <div class="flex gap-1.5 flex-wrap">
+            <button onclick="copyPromptFromNote()" class="px-2.5 py-1 text-xs bg-indigo-700 hover:bg-indigo-600 text-white border border-indigo-500 rounded-md font-medium transition" title="คัดลอกเนื้อหา+ลิงก์รูปภาพพร้อมพรอมพ์สร้างแบบทบทวน">📋 ขอพรอมพ์</button>
             <button onclick="toggleRawMarkdown()" class="px-2.5 py-1 text-xs bg-zinc-900 hover:bg-zinc-800 text-zinc-400 border border-zinc-700 rounded-md transition">&lt;/&gt; Markdown</button>
             <button id="btn-edit-note" onclick="toggleDirectEdit()" class="px-3 py-1 text-xs sm:text-sm bg-zinc-800 hover:bg-zinc-700 text-white rounded-md font-medium border border-zinc-700 transition">✏️ แก้ไข</button>
             <button onclick="manualSave()" class="px-3 py-1 text-xs sm:text-sm bg-blue-600 hover:bg-blue-500 text-white rounded-md font-medium transition">💾 บันทึก</button>
@@ -228,12 +231,12 @@
 
           <!-- MODE 1: NOTE -->
           <div id="mode-note" class="space-y-3 max-w-4xl mx-auto">
-            <p class="text-[11px] text-zinc-500">💡 บน iPad: คลุมข้อความเพื่อเปิดแถบไฮไลท์อัตโนมัติ • กด <strong>🖊️ ปากกา / 🖍️ ไฮไลท์</strong> เพื่อใช้ Apple Pencil วาดจดทับสมุดได้เลย (กดซ้ำเพื่อปิดโหมดวาด)</p>
+            <p class="text-[11px] text-zinc-500">💡 คลุมข้อความเพื่อไฮไลท์ • คลิก 1 ครั้งที่ไฮไลท์เพื่อกดล้าง (หรือดับเบิลคลิกเพื่อลบทันที) • กด <strong>🖊️ ปากกา</strong> เพื่อใช้ Apple Pencil วาดทับสมุดได้เลย</p>
             <div id="note-wrapper">
               <div id="note-view" contenteditable="false" class="bg-black border border-zinc-800/80 rounded-xl p-5 sm:p-8 min-h-[60vh] note-render relative" style="font-size: 100%;"></div>
               <canvas id="draw-canvas"></canvas>
             </div>
-            <textarea id="note-editor" class="hidden w-full bg-zinc-950 border border-zinc-700 rounded-xl p-5 sm:p-8 min-h-[65vh] outline-none focus:border-blue-500 text-zinc-100 leading-relaxed font-mono text-sm" placeholder="วาง Markdown หรือ LaTeX ดิบที่นี่..."></textarea>
+            <textarea id="note-editor" class="hidden w-full bg-zinc-950 border border-zinc-700 rounded-xl p-5 sm:p-8 min-h-[65vh] outline-none focus:border-blue-500 text-zinc-100 leading-relaxed font-mono text-sm" placeholder="วาง Markdown, ลิงก์ YouTube หรือ LaTeX ดิบที่นี่..."></textarea>
           </div>
 
           <!-- MODE 2: PDF VIEWER & OVERLAY NOTES -->
@@ -267,26 +270,44 @@
               </div>
             </div>
 
-            <!-- Add New Quiz (Dual Language Side-by-Side) -->
+            <!-- Add New Quiz (Tabbed: Dual Language vs INPUT with Images) -->
             <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-4 sm:p-5 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <h3 class="text-sm font-bold text-white">➕ เพิ่มโจทย์ฝึกทบทวนใหม่ (ใส่ [คำตอบ] และใช้ /// คั่นระหว่างข้อ)</h3>
-                <span class="text-[11px] text-zinc-400">ใส่หลาย [ ] ในข้อเดียวได้ (ตอบแบบ คำตอบ1+คำตอบ2)</span>
-              </div>
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div class="space-y-1">
-                  <label class="text-xs font-bold text-blue-300">🇬🇧 เวอร์ชั่นภาษาอังกฤษ (EN - Default)</label>
-                  <textarea id="new-quiz-input-en" rows="3" class="w-full p-3 text-sm bg-black border border-blue-900/70 rounded-lg outline-none focus:border-blue-500 text-white"
-                    placeholder="English prompt with [answer] ... /// next question ..."></textarea>
+                <div class="flex bg-zinc-900 border border-zinc-800 p-0.5 rounded-lg text-xs">
+                  <button id="qtab-btn-dual" onclick="switchQuizInputTab('dual')" class="px-3 py-1.5 rounded-md bg-zinc-700 text-white font-semibold transition">➕ 2 ช่อง (EN / TH)</button>
+                  <button id="qtab-btn-bulk" onclick="switchQuizInputTab('bulk')" class="px-3 py-1.5 rounded-md text-zinc-400 hover:text-white font-semibold transition">🖼️ INPUT พร้อมรูปภาพ</button>
                 </div>
-                <div class="space-y-1">
-                  <label class="text-xs font-bold text-emerald-300">🇹🇭 เวอร์ชั่นภาษาไทย (TH)</label>
-                  <textarea id="new-quiz-input-th" rows="3" class="w-full p-3 text-sm bg-black border border-emerald-900/70 rounded-lg outline-none focus:border-emerald-500 text-white"
-                    placeholder="โจทย์ภาษาไทยพร้อม [คำตอบ] ... /// ข้อถัดไป ..."></textarea>
+                <button onclick="copyPromptFromNote()" class="px-2.5 py-1 bg-indigo-700 hover:bg-indigo-600 text-white text-xs rounded-lg font-medium transition">📋 ขอพรอมพ์จากบทนี้</button>
+              </div>
+
+              <!-- Tab 1: ของเดิม (2 ช่อง ไทย/อังกฤษ) -->
+              <div id="qtab-panel-dual" class="space-y-3">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div class="space-y-1">
+                    <label class="text-xs font-bold text-blue-300">🇬🇧 เวอร์ชั่นภาษาอังกฤษ (EN - Default)</label>
+                    <textarea id="new-quiz-input-en" rows="3" class="w-full p-3 text-sm bg-black border border-blue-900/70 rounded-lg outline-none focus:border-blue-500 text-white"
+                      placeholder="English prompt with [answer] ... /// next question ..."></textarea>
+                  </div>
+                  <div class="space-y-1">
+                    <label class="text-xs font-bold text-emerald-300">🇹🇭 เวอร์ชั่นภาษาไทย (TH)</label>
+                    <textarea id="new-quiz-input-th" rows="3" class="w-full p-3 text-sm bg-black border border-emerald-900/70 rounded-lg outline-none focus:border-emerald-500 text-white"
+                      placeholder="โจทย์ภาษาไทยพร้อม [คำตอบ] ... /// ข้อถัดไป ..."></textarea>
+                  </div>
+                </div>
+                <div class="flex justify-end">
+                  <button onclick="addQuiz()" class="px-4 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium rounded-lg transition">เพิ่มลงแบบฝึกหัด</button>
                 </div>
               </div>
-              <div class="flex justify-end">
-                <button onclick="addQuiz()" class="px-4 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium rounded-lg transition">เพิ่มลงแบบฝึกหัด</button>
+
+              <!-- Tab 2: ใหม่ (INPUT พร้อมรูปภาพ) -->
+              <div id="qtab-panel-bulk" class="hidden space-y-2.5">
+                <p class="text-[11px] text-zinc-400">วางผลลัพธ์จาก AI ที่คั่นการ์ดด้วย <code class="text-amber-300">///</code> หรือ <code class="text-amber-300">/*/</code> คั่นชุดภาษาไทย-อังกฤษด้วย <code class="text-amber-300">---</code> และวงเล็บรูปภาพด้วย <code class="text-blue-300">{URL รูปภาพ}</code> (ระบบจะนำรูปไปใส่ไว้ที่ส่วน <strong>เฉลย</strong> ให้อัตโนมัติ)</p>
+                <textarea id="new-quiz-input-bulk" rows="6" class="w-full p-3 text-sm bg-black border border-indigo-900/80 rounded-lg outline-none focus:border-indigo-500 text-white font-mono"
+                  placeholder="ชุดภาษาไทย {https://...} /// ข้อ 2 ... --- ชุดภาษาอังกฤษ {https://...} /// Q2 ..."></textarea>
+                <div class="flex justify-end gap-2">
+                  <button onclick="document.getElementById('new-quiz-input-bulk').value=''" class="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs rounded-lg transition">ล้างข้อความ</button>
+                  <button onclick="addBulkQuizWithImages()" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-lg transition">✨ สร้างการ์ดพร้อมรูปภาพ</button>
+                </div>
               </div>
             </div>
 
@@ -994,7 +1015,7 @@
       window.addEventListener('resize', () => { const ch = getActive(); if (ch) resizeAndLoadCanvas(ch.drawingData || ''); });
     })();
 
-    // ---------- Note / Zoom / Highlight ----------
+    // ---------- Note / Zoom / Highlight / YouTube Links ----------
     function changeZoom(d) { currentZoom = Math.max(70, Math.min(160, currentZoom + d)); document.getElementById('zoom-label').textContent = currentZoom + '%'; document.getElementById('note-view').style.fontSize = currentZoom + '%'; setTimeout(() => resizeAndLoadCanvas(getActive()?.drawingData || ''), 50); }
     function resetZoom() { currentZoom = 100; document.getElementById('zoom-label').textContent = '100%'; document.getElementById('note-view').style.fontSize = '100%'; setTimeout(() => resizeAndLoadCanvas(getActive()?.drawingData || ''), 50); }
     function pushHistory() { const v = document.getElementById('note-view'); undoStack.push(v.innerHTML); if (undoStack.length > 30) undoStack.shift(); redoStack = []; }
@@ -1005,7 +1026,14 @@
       if (!md) return '<p class="text-zinc-500">(ยังไม่มีเนื้อหา กด "✏️ แก้ไข" เพื่อเริ่มพิมพ์ หรือ "&lt;/&gt; Markdown")</p>';
       const lines = md.replace(/\t/g,'    ').split('\n'); let html = '', st = [];
       const cl = (c) => { while (st.length && st[st.length-1] > c) { html += '</ul>'; st.pop(); } };
-      const fmt = (t) => formatLatex(t).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\*([^*\s][^*]*?)\*/g,'<em>$1</em>');
+      const fmt = (t) => formatLatex(t)
+        .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+        .replace(/\*([^*\s][^*]*?)\*/g,'<em>$1</em>')
+        .replace(/(https?:\/\/[^\s<]+)/g, (url) => {
+          const isYt = /youtube\.com|youtu\.be/i.test(url);
+          const label = isYt ? `▶️ ${url}` : url;
+          return `<a href="${url}" target="_blank" rel="noopener noreferrer" contenteditable="false" class="note-link">${label}</a>`;
+        });
       for (let r of lines) {
         if (!r.trim()) { cl(-1); html += '<div class="h-2"></div>'; continue; }
         if (/^-{3,}$/.test(r.trim())) { cl(-1); html += '<hr>'; continue; }
@@ -1053,6 +1081,43 @@
       }
     });
     document.getElementById('note-view').addEventListener('mousedown', e => { const b = e.target.closest('p,li,h1,h2,h3,h4,hr,.img-wrapper'); if (b) targetNodeForImage = b; });
+
+    // คลิกที่ลิงก์ในสมุดจดให้เปิดแท็บใหม่ทันที
+    document.getElementById('note-view').addEventListener('click', (e) => {
+      const a = e.target.closest('a');
+      if (a && a.href) {
+        e.preventDefault();
+        window.open(a.href, '_blank', 'noopener,noreferrer');
+      }
+    });
+
+    // คลิกที่ไฮไลท์ 1 ครั้งเพื่อเปิดปุ่ม "ล้าง" ทันที (ไม่ต้องคลุมดำ)
+    document.getElementById('note-view').addEventListener('click', (e) => {
+      const mark = e.target.closest('mark');
+      if (!mark || drawTool) return;
+      const sel = window.getSelection();
+      if (sel && !sel.isCollapsed) return;
+      const rect = mark.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(mark);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      document.getElementById('ctx-highlight-group').classList.remove('hidden');
+      document.getElementById('ctx-image-group').classList.add('hidden');
+      const m = document.getElementById('context-menu');
+      m.style.left = Math.max(10, Math.min(rect.left, window.innerWidth - 330)) + 'px';
+      m.style.top = Math.max(10, rect.top - 48) + 'px';
+      m.classList.remove('hidden');
+    });
+
+    // ดับเบิลคลิกที่ไฮไลท์เพื่อลบทิ้งทันทีในคลิกเดียว
+    document.getElementById('note-view').addEventListener('dblclick', (e) => {
+      const mark = e.target.closest('mark');
+      if (mark && !drawTool) {
+        e.preventDefault();
+        removeHighlight(mark);
+      }
+    });
 
     // Paste image support (uploads directly to Supabase Storage)
     document.addEventListener('paste', async e => {
@@ -1141,26 +1206,77 @@
     document.addEventListener('click', e => { if (!document.getElementById('context-menu').contains(e.target) && (!window.getSelection() || window.getSelection().isCollapsed)) hideContextMenu(); });
     function hideContextMenu() { document.getElementById('context-menu').classList.add('hidden'); }
     function applyHighlight(c) {
-      const sel = window.getSelection(); if (!sel.rangeCount || sel.isCollapsed) return;
-      const r = sel.getRangeAt(0), noteView = document.getElementById('note-view'), pdfLayer = document.getElementById('pdf-annotations-layer');
-      const inNote = noteView.contains(r.commonAncestorContainer), inPdf = pdfLayer.contains(r.commonAncestorContainer);
+      const sel = window.getSelection();
+      if (!sel.rangeCount || sel.isCollapsed) return;
+      const r = sel.getRangeAt(0);
+      const noteView = document.getElementById('note-view');
+      const pdfLayer = document.getElementById('pdf-annotations-layer');
+      const inNote = noteView.contains(r.commonAncestorContainer);
+      const inPdf = pdfLayer.contains(r.commonAncestorContainer);
       if (!inNote && !inPdf) return;
+
       if (inNote) pushHistory();
-      const m = document.createElement('mark'); m.className = c;
-      try { r.surroundContents(m); } catch { m.appendChild(r.extractContents()); r.insertNode(m); }
+      const m = document.createElement('mark');
+      m.className = c;
+      try {
+        r.surroundContents(m);
+      } catch {
+        m.appendChild(r.extractContents());
+        r.insertNode(m);
+      }
+
+      // เติมช่องว่างล่องหน (Zero-Width Space) ต่อท้าย <mark> และย้ายเคอร์เซอร์ออกมาข้างนอก
+      const zwsp = document.createTextNode('\u200B');
+      m.parentNode.insertBefore(zwsp, m.nextSibling);
+      const newRange = document.createRange();
+      newRange.setStartAfter(zwsp);
+      newRange.collapse(true);
       sel.removeAllRanges();
+      sel.addRange(newRange);
+
       if (inNote) { getActive().renderedHtml = noteView.innerHTML; syncToServer(); }
       if (inPdf) savePdfAnnotations(false);
     }
-    function removeHighlight() {
-      const sel = window.getSelection(); if (!sel.rangeCount || sel.isCollapsed) return;
-      const n = sel.anchorNode.parentElement;
-      if (n && n.tagName === 'MARK') {
-        const p = n.parentNode; while (n.firstChild) p.insertBefore(n.firstChild, n); p.removeChild(n);
-        if (currentMode === 'pdf') savePdfAnnotations(false);
-        else { getActive().renderedHtml = document.getElementById('note-view').innerHTML; syncToServer(); }
+    function removeHighlight(explicitMark = null) {
+      let targetMark = explicitMark;
+      const sel = window.getSelection();
+
+      if (!targetMark && sel && sel.rangeCount) {
+        let node = sel.anchorNode;
+        if (node && node.nodeType === 3) node = node.parentElement;
+        targetMark = node ? node.closest('mark') : null;
       }
-      sel.removeAllRanges();
+
+      if (targetMark) {
+        pushHistory();
+        const p = targetMark.parentNode;
+        if (targetMark.nextSibling && targetMark.nextSibling.nodeType === 3 && targetMark.nextSibling.textContent === '\u200B') {
+          targetMark.nextSibling.remove();
+        }
+        while (targetMark.firstChild) p.insertBefore(targetMark.firstChild, targetMark);
+        p.removeChild(targetMark);
+        p.normalize();
+      } else if (sel && !sel.isCollapsed) {
+        const range = sel.getRangeAt(0);
+        const container = range.commonAncestorContainer.nodeType === 3
+          ? range.commonAncestorContainer.parentElement
+          : range.commonAncestorContainer;
+        const marks = Array.from(container.querySelectorAll('mark')).filter(m => sel.containsNode(m, true));
+        if (marks.length > 0) {
+          pushHistory();
+          marks.forEach(m => {
+            const p = m.parentNode;
+            while (m.firstChild) p.insertBefore(m.firstChild, m);
+            p.removeChild(m);
+            p.normalize();
+          });
+        }
+      }
+
+      if (sel) sel.removeAllRanges();
+      hideContextMenu();
+      if (currentMode === 'pdf') savePdfAnnotations(false);
+      else { getActive().renderedHtml = document.getElementById('note-view').innerHTML; syncToServer(); }
     }
     function searchSelectedText() {
       const text = window.getSelection()?.toString().trim();
@@ -1169,7 +1285,142 @@
       window.open('https://www.google.com/search?q=' + encodeURIComponent(text), '_blank', 'noopener');
     }
 
-    // ---------- Quiz (Dual Language + Select/Hide/Delete + /// separator) ----------
+    // ---------- Quiz (Tabbed: Dual Language & INPUT with Images) ----------
+    function switchQuizInputTab(tab) {
+      const isDual = tab === 'dual';
+      document.getElementById('qtab-panel-dual').classList.toggle('hidden', !isDual);
+      document.getElementById('qtab-panel-bulk').classList.toggle('hidden', isDual);
+      document.getElementById('qtab-btn-dual').className = isDual
+        ? 'px-3 py-1.5 rounded-md bg-zinc-700 text-white font-semibold transition'
+        : 'px-3 py-1.5 rounded-md text-zinc-400 hover:text-white font-semibold transition';
+      document.getElementById('qtab-btn-bulk').className = !isDual
+        ? 'px-3 py-1.5 rounded-md bg-indigo-700 text-white font-semibold transition'
+        : 'px-3 py-1.5 rounded-md text-zinc-400 hover:text-white font-semibold transition';
+    }
+
+    async function copyPromptFromNote() {
+      const ch = getActive();
+      if (!ch) return;
+
+      const temp = document.createElement('div');
+      temp.innerHTML = ch.renderedHtml || parseMarkdown(ch.content || '');
+
+      const lines = [];
+      let imgIndex = 1;
+
+      function walkNodes(node) {
+        if (node.nodeType === 3) {
+          const t = node.textContent.replace(/\u200B/g, '').trim();
+          if (t) lines.push(t);
+          return;
+        }
+        if (node.nodeType !== 1) return;
+        if (node.classList && node.classList.contains('img-controls')) return;
+        if (node.tagName === 'IMG') {
+          const src = node.getAttribute('src') || '';
+          if (src) {
+            lines.push(`\n[ภาพที่ ${imgIndex}: {${src}}]\n`);
+            imgIndex++;
+          }
+          return;
+        }
+        node.childNodes.forEach(walkNodes);
+        if (['P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'LI', 'BR'].includes(node.tagName)) {
+          lines.push('\n');
+        }
+      }
+      walkNodes(temp);
+
+      const extractedContent = lines.join(' ').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+      if (!extractedContent) return alert('ยังไม่มีเนื้อหาในสมุดจดของบทนี้ครับ');
+
+      const promptText = `สร้างโจทย์คำถาม Active recall จากเนื้อหาที่จดเท่านั้น ทำสองชุด ชุดนึงภาษาไทย อีกชุดภาษาอังกฤษ และบอกรูปภาพที่ใส่แต่ละโจทย์ด้วยที่เกี่ยวข้อง ข้อไหนไม่มีไม่ต้องใส่
+ใช้ /// คั่นระหว่างการ์ด ระหว่างชุดภาษาคั่นด้วย --- ใช้ {} วงเล็บรูปภาพที่จะใส่ในแต่ละการ์ด
+
+เนื้อหาเหมือนกัน 100%
+กฎการกำหนดจำนวนข้อ (Dynamic Sizing):
+ไม่จำกัดจำนวนตายตัว แต่ให้ปรับตามความหนาแน่นของเนื้อหาจริง โดยใช้เกณฑ์ดังนี้:
+- สัดส่วน: โดยเฉลี่ย 1 หัวข้อย่อย/ประเด็นสำคัญ = 1–2 การ์ด (ไม่เกิน 3 การ์ดสำหรับหัวข้อที่กลไกซับซ้อน)
+- เกณฑ์คัดออก (High-yield เท่านั้น): เน้นสร้างเฉพาะกลไกหลัก, เอนไซม์/ฮอร์โมน/ตัวรับ, ตัวเลขเกณฑ์ที่ต้องจำ, อาการจำเพาะ, ข้อยกเว้น, และภาวะขาด/เกิน
+- สิ่งที่ห้ามสร้าง: ข้ามคำเกริ่นนำ ข้อความอธิบายทั่วไป แหล่งอาหารธรรมดา และห้ามถามซ้ำประเด็นเดิม
+- 1 การ์ด = 1-2 คำตอบ: ซ่อน [คำตอบ] เพียง 1 จุดต่อข้อ หรือ 2 จุดในข้อที่ต้องใช้ และใช้ /*/ คั่นระหว่างการ์ด
+
+ตัวอย่าง:
+เมื่อ Duodenum ได้รับกรด (H+) สารเคมีจาก S cells คือ Secretin จะหลั่งออกมาเพื่อกระตุ้น Pancreatic ductal cells ให้หลั่ง [HCO3-] ผ่านสัญญาณ cAMP เพื่อสะเทินกรด/*/
+
+โดยมีเนื้อหาดังนี้ :
+${extractedContent}`;
+
+      try {
+        await navigator.clipboard.writeText(promptText);
+        const statusEl = document.getElementById('save-status');
+        statusEl.textContent = `📋 คัดลอกพรอมพ์แล้ว! (พบ ${imgIndex - 1} รูปในบทนี้)`;
+        statusEl.className = 'text-xs text-indigo-300 font-semibold hidden sm:inline';
+      } catch {
+        prompt('คัดลอกพรอมพ์ด้านล่างนี้:', promptText);
+      }
+    }
+
+    function addBulkQuizWithImages() {
+      const ch = getActive();
+      const raw = (document.getElementById('new-quiz-input-bulk').value || '').trim();
+      if (!raw) return alert('กรุณาวางผลลัพธ์จาก AI ก่อนครับ');
+
+      const parts = raw.split(/\n?\s*---+\s*\n?/).map(s => s.trim()).filter(Boolean);
+      const set1 = parts[0] || '';
+      const set2 = parts[1] || '';
+
+      function parseCards(block) {
+        if (!block) return [];
+        return block.split(/\/\/\/|\/\*\//).map(s => s.trim()).filter(Boolean).map(cardText => {
+          let imageUrl = '';
+          const imgMatch = cardText.match(/\{\s*(https?:\/\/[^\}\s]+|data:image\/[^\}]+)\s*\}/i);
+          if (imgMatch) {
+            imageUrl = imgMatch[1].trim();
+            cardText = cardText.replace(imgMatch[0], '').trim();
+          }
+          return { text: cardText, image: imageUrl };
+        }).filter(c => c.text.includes('[') && c.text.includes(']'));
+      }
+
+      const cardsA = parseCards(set1);
+      const cardsB = parseCards(set2);
+      const maxLen = Math.max(cardsA.length, cardsB.length);
+      if (!maxLen) return alert('ไม่พบการ์ดที่มี [คำตอบ] กรุณาเช็กรูปแบบข้อความอีกครั้งครับ');
+
+      const hasThai = (txt) => /[\u0E00-\u0E7F]/.test(txt);
+      const firstIsThai = cardsA.length > 0 && hasThai(cardsA[0].text);
+
+      const thList = firstIsThai ? cardsA : cardsB;
+      const enList = firstIsThai ? cardsB : cardsA;
+
+      if (!ch.quizzes) ch.quizzes = [];
+      let added = 0;
+      for (let i = 0; i < maxLen; i++) {
+        const thCard = thList[i] || { text: '', image: '' };
+        const enCard = enList[i] || { text: '', image: '' };
+        const finalImg = enCard.image || thCard.image || '';
+        ch.quizzes.push({
+          id: 'q_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          text: thCard.text || enCard.text,
+          textEn: enCard.text || '',
+          accepted: {},
+          starred: false,
+          frequentWrong: false,
+          hidden: false,
+          memo: '',
+          image: finalImg,
+          imagePos: 'answer'
+        });
+        added++;
+      }
+
+      document.getElementById('new-quiz-input-bulk').value = '';
+      syncToServer();
+      renderActiveChapter();
+      alert(`สร้างการ์ดสำเร็จทั้งหมด ${added} ข้อ (ใส่รูปภาพไว้ในส่วนเฉลยเรียบร้อยแล้วครับ)`);
+    }
+
     function getQuizTextByLang(q, lang) {
       if (lang === 'en') return (q.textEn && q.textEn.trim()) ? q.textEn : (q.text || '');
       return (q.text && q.text.trim()) ? q.text : (q.textEn || '');
