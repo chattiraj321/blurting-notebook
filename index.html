@@ -200,7 +200,7 @@
             <button id="btn-draw-clear" onclick="clearDrawing()" class="hidden px-2 py-1 rounded bg-red-950/70 hover:bg-red-900 text-red-300 border border-red-800" title="ล้างลายเส้นทั้งหมด">ล้างเส้น</button>
           </div>
           <div class="flex gap-1.5 flex-wrap">
-            <button onclick="copyPromptFromNote()" class="px-2.5 py-1 text-xs bg-indigo-700 hover:bg-indigo-600 text-white border border-indigo-500 rounded-md font-medium transition" title="คัดลอกเนื้อหา+ลิงก์รูปภาพพร้อมพรอมพ์สร้างแบบทบทวน">📋 ขอพรอมพ์</button>
+            <button onclick="copyPromptFromNote()" class="px-2.5 py-1 text-xs bg-indigo-700 hover:bg-indigo-600 text-white border border-indigo-500 rounded-md font-medium transition" title="คัดลอกเนื้อหา+ไฮไลท์+ลิงก์รูปภาพพร้อมพรอมพ์สร้างแบบทบทวน">📋 ขอพรอมพ์</button>
             <button onclick="toggleRawMarkdown()" class="px-2.5 py-1 text-xs bg-zinc-900 hover:bg-zinc-800 text-zinc-400 border border-zinc-700 rounded-md transition">&lt;/&gt; Markdown</button>
             <button id="btn-edit-note" onclick="toggleDirectEdit()" class="px-3 py-1 text-xs sm:text-sm bg-zinc-800 hover:bg-zinc-700 text-white rounded-md font-medium border border-zinc-700 transition">✏️ แก้ไข</button>
             <button onclick="manualSave()" class="px-3 py-1 text-xs sm:text-sm bg-blue-600 hover:bg-blue-500 text-white rounded-md font-medium transition">💾 บันทึก</button>
@@ -238,7 +238,7 @@
 
           <!-- MODE 1: NOTE -->
           <div id="mode-note" class="space-y-3 max-w-4xl mx-auto">
-            <p class="text-[11px] text-zinc-500">💡 คลุมข้อความเพื่อไฮไลท์ • คลิก 1 ครั้งที่ไฮไลท์เพื่อกดล้าง (หรือดับเบิลคลิกเพื่อลบทันที) • กด <strong>🖊️ ปากกา</strong> เพื่อใช้ Apple Pencil วาดทับสมุดได้เลย</p>
+            <p class="text-[11px] text-zinc-500">💡 วางลิงก์ YouTube ในโหมดแก้ไขได้เลย • คลุมข้อความเพื่อไฮไลท์ • คลิก 1 ครั้งที่ไฮไลท์เพื่อกดล้าง (หรือดับเบิลคลิกเพื่อลบทันที) • กด <strong>🖊️ ปากกา</strong> เพื่อใช้ Apple Pencil วาดทับสมุด</p>
             <div id="note-wrapper">
               <div id="note-view" contenteditable="false" class="bg-black border border-zinc-800/80 rounded-xl p-5 sm:p-8 min-h-[60vh] note-render relative" style="font-size: 100%;"></div>
               <canvas id="draw-canvas"></canvas>
@@ -287,7 +287,7 @@
                 <button onclick="copyPromptFromNote()" class="px-2.5 py-1 bg-indigo-700 hover:bg-indigo-600 text-white text-xs rounded-lg font-medium transition">📋 ขอพรอมพ์จากบทนี้</button>
               </div>
 
-              <!-- Tab 1: ของเดิม (2 ช่อง ไทย/อังกฤษ) -->
+              <!-- Tab 1: 2 ช่อง (EN / TH) -->
               <div id="qtab-panel-dual" class="space-y-3">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div class="space-y-1">
@@ -306,9 +306,9 @@
                 </div>
               </div>
 
-              <!-- Tab 2: ใหม่ (INPUT พร้อมรูปภาพ สูงสุด 2 รูปต่อการ์ด) -->
+              <!-- Tab 2: INPUT พร้อมรูปภาพ สูงสุด 2 รูปต่อการ์ด -->
               <div id="qtab-panel-bulk" class="hidden space-y-2.5">
-                <p class="text-[11px] text-zinc-400">วางผลลัพธ์จาก AI ที่คั่นการ์ดด้วย <code class="text-amber-300">///</code> หรือ <code class="text-amber-300">/*/</code> คั่นชุดภาษาไทย-อังกฤษด้วย <code class="text-amber-300">---</code> และวงเล็บรูปภาพด้วย <code class="text-blue-300">{URL รูปภาพ}</code> (รองรับสูงสุด 2 รูปต่อข้อ • ล้าง <code>##</code> และจำกัดไม่เกิน 3 <code>[ ]</code> ให้อัตโนมัติ)</p>
+                <p class="text-[11px] text-zinc-400">วางผลลัพธ์จาก AI ที่คั่นการ์ดด้วย <code class="text-amber-300">///</code> หรือ <code class="text-amber-300">/*/</code> คั่นชุดภาษาไทย-อังกฤษด้วย <code class="text-amber-300">---</code> และวงเล็บรูปภาพด้วย <code class="text-blue-300">{URL รูปภาพ}</code> (รองรับสูงสุด 2 รูปต่อข้อ • ล้าง <code>##</code> แยก EN/TH และจำกัดไม่เกิน 3 <code>[ ]</code> ให้อัตโนมัติ)</p>
                 <textarea id="new-quiz-input-bulk" rows="6" class="w-full p-3 text-sm bg-black border border-indigo-900/80 rounded-lg outline-none focus:border-indigo-500 text-white font-mono"
                   placeholder="ชุดภาษาไทย {https://...} /// ข้อ 2 ... --- ชุดภาษาอังกฤษ {https://...} /// Q2 ..."></textarea>
                 <div class="flex justify-end gap-2">
@@ -1186,6 +1186,21 @@
       }
     });
 
+    // แปลงลิงก์ที่วาง (Paste) ในโหมดแก้ไขให้กลายเป็นลิงก์คลิกได้ทันที (รองรับ YouTube)
+    document.getElementById('note-view').addEventListener('paste', (e) => {
+      if (!isDirectEditing) return;
+      const text = (e.clipboardData || window.clipboardData)?.getData('text/plain')?.trim();
+      if (!text || !/^https?:\/\/\S+$/i.test(text)) return;
+
+      e.preventDefault();
+      const isYt = /youtube\.com|youtu\.be/i.test(text);
+      const label = isYt ? `▶️ ${text}` : text;
+      const html = `<a href="${text}" target="_blank" rel="noopener noreferrer" contenteditable="false" class="note-link">${label}</a>&nbsp;`;
+      document.execCommand('insertHTML', false, html);
+      getActive().renderedHtml = document.getElementById('note-view').innerHTML;
+      syncToServer();
+    });
+
     function triggerImageInsert(n) { if (n !== null) targetNodeForImage = n; document.getElementById('img-upload-input').click(); }
     function insertImageAtContext() { document.getElementById('img-upload-input').click(); }
     async function pasteImageFromClipboard() {
@@ -1345,6 +1360,15 @@
 
       const lines = [];
       let imgIndex = 1;
+      const hlLabelMap = {
+        'hl-yellow': 'กลไกหลัก',
+        'hl-green':  'อาการ',
+        'hl-blue':   'สรีระ/ปกติ',
+        'hl-pink':   'ยา/รักษา',
+        'hl-orange': 'พยาธิ/โรค',
+        'hl-purple': 'เอนไซม์/ตัวเลข',
+        'hl-red':    'ข้อยกเว้น/ออกสอบ!'
+      };
 
       function walkNodes(node) {
         if (node.nodeType === 3) {
@@ -1354,6 +1378,13 @@
         }
         if (node.nodeType !== 1) return;
         if (node.classList && node.classList.contains('img-controls')) return;
+        if (node.tagName === 'MARK') {
+          const cls = Array.from(node.classList).find(c => hlLabelMap[c]);
+          const label = cls ? hlLabelMap[cls] : 'ไฮไลท์สำคัญ';
+          const txt = node.textContent.replace(/\u200B/g, '').trim();
+          if (txt) lines.push(`【เน้น ${label}: ${txt}】`);
+          return;
+        }
         if (node.tagName === 'IMG') {
           const src = node.getAttribute('src') || '';
           if (src) {
@@ -1379,6 +1410,7 @@
 กฎการกำหนดจำนวนข้อ (Dynamic Sizing):
 ไม่จำกัดจำนวนตายตัว แต่ให้ปรับตามความหนาแน่นของเนื้อหาจริง โดยใช้เกณฑ์ดังนี้:
 - สัดส่วน: โดยเฉลี่ย 1 หัวข้อย่อย/ประเด็นสำคัญ = 1–2 การ์ด (ไม่เกิน 3 การ์ดสำหรับหัวข้อที่กลไกซับซ้อน)
+- ให้ความสำคัญสูงสุดกับข้อความที่อยู่ในเครื่องหมาย 【เน้น ...: ...】 เพราะเป็นจุดที่ผู้เรียนไฮไลท์ไว้ว่าสำคัญ/ออกสอบ ควรนำมาสร้างการ์ด Active recall ให้ครบทุกจุด
 - เกณฑ์คัดออก (High-yield เท่านั้น): เน้นสร้างเฉพาะกลไกหลัก, เอนไซม์/ฮอร์โมน/ตัวรับ, ตัวเลขเกณฑ์ที่ต้องจำ, อาการจำเพาะ, ข้อยกเว้น, และภาวะขาด/เกิน
 - สิ่งที่ห้ามสร้าง: ข้ามคำเกริ่นนำ ข้อความอธิบายทั่วไป แหล่งอาหารธรรมดา และห้ามถามซ้ำประเด็นเดิม
 - 1 การ์ด = 1-3 คำตอบ: ซ่อน [คำตอบ] ไม่เกิน 3 จุดต่อข้อเท่านั้น และห้ามใส่ ## หน้าประโยค
@@ -1439,15 +1471,24 @@ ${extractedContent}`;
         }).filter(c => c.text.includes('[') && c.text.includes(']'));
       }
 
-      const cardsA = parseCards(set1);
-      const cardsB = parseCards(set2);
-      const maxLen = Math.max(cardsA.length, cardsB.length);
-      if (!maxLen) return alert('ไม่พบการ์ดที่มี [คำตอบ] กรุณาเช็กรูปแบบข้อความอีกครั้งครับ');
+      let thList = [], enList = [];
+      const isThaiCard = (txt) => /[\u0E00-\u0E7F]/.test(txt);
 
-      const hasThai = (txt) => /[\u0E00-\u0E7F]/.test(txt);
-      const firstIsThai = cardsA.length > 0 && hasThai(cardsA[0].text);
-      const thList = firstIsThai ? cardsA : cardsB;
-      const enList = firstIsThai ? cardsB : cardsA;
+      if (set1 && set2) {
+        const cardsA = parseCards(set1);
+        const cardsB = parseCards(set2);
+        const firstIsThai = cardsA.length > 0 && isThaiCard(cardsA[0].text);
+        thList = firstIsThai ? cardsA : cardsB;
+        enList = firstIsThai ? cardsB : cardsA;
+      } else {
+        // กรณี AI ไม่ได้ใส่ --- คั่น ให้แยกการ์ดไทย/อังกฤษอัตโนมัติ
+        const allCards = parseCards(raw);
+        thList = allCards.filter(c => isThaiCard(c.text));
+        enList = allCards.filter(c => !isThaiCard(c.text));
+      }
+
+      const maxLen = Math.max(thList.length, enList.length);
+      if (!maxLen) return alert('ไม่พบการ์ดที่มี [คำตอบ] กรุณาเช็กรูปแบบข้อความอีกครั้งครับ');
 
       if (!ch.quizzes) ch.quizzes = [];
       let added = 0;
@@ -1474,7 +1515,7 @@ ${extractedContent}`;
       document.getElementById('new-quiz-input-bulk').value = '';
       syncToServer();
       renderActiveChapter();
-      alert(`สร้างการ์ดสำเร็จ ${added} ข้อ (รองรับ 2 รูป/ข้อ, ล้างลิงก์รูป/##, แยก EN-TH และจำกัดไม่เกิน 3 [ ] แล้วครับ)`);
+      alert(`สร้างการ์ดสำเร็จ ${added} ข้อ (รองรับ 2 รูป/ข้อ, แยก EN-TH และจำกัดไม่เกิน 3 [ ] แล้วครับ)`);
     }
 
     function getQuizTextByLang(q, lang) {
