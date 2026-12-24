@@ -758,7 +758,7 @@
       }
     }
 
-    // ==================== 6. โหลด/บันทึก Cloud เกิน 1024 KB (รองรับทั้งข้อมูลใหม่และเก่า) ====================
+    // ==================== SAFE LOAD & AUTO-BACKUP (ป้องกันข้อมูลหายซ้ำถาวร 3 ชั้น) ====================
     async function loadData() {
       const statusEl = document.getElementById('save-status');
       try {
@@ -772,14 +772,30 @@
           chSnaps.forEach(d => loadedChapters.push(d.data()));
           const meta = metaSnap.exists ? metaSnap.data() : {};
           const order = meta.chapterOrder || loadedChapters.map(c => c.id);
+
+          // แจ้งเตือนทันทีหากมีรหัสบทใน chapterOrder แต่โหลดเนื้อหามาได้ไม่ครบ
+          if (order.length > loadedChapters.length) {
+            console.warn(`⚠️ พบข้อมูลไม่ครบ: chapterOrder มี ${order.length} บท แต่โหลดได้ ${loadedChapters.length} บท`);
+            alert(`แจ้งเตือน: ใน Cloud มีรายชื่อ ${order.length} บท แต่พบเนื้อหาจริง ${loadedChapters.length} บท (ระบบจะไม่ลบรหัสเดิมทิ้งจนกว่าคุณจะกดลบเอง)`);
+          }
+
           loadedChapters.sort((a, b) => {
             const ia = order.indexOf(a.id), ib = order.indexOf(b.id);
             return (ia === -1 ? 9999 : ia) - (ib === -1 ? 9999 : ib);
           });
+
           applyData({
             folders: meta.folders || [{ id: 'f_default', name: 'ทั่วไป (General)', collapsed: false }],
             chapters: loadedChapters
           });
+
+          // สำรองลง localStorage อัตโนมัติ 2 ชั้นทันทีที่โหลดสำเร็จ
+          try {
+            const snapshot = JSON.stringify({ folders, chapters, savedAt: Date.now() });
+            localStorage.setItem('blurting_backup_auto', snapshot);
+            localStorage.setItem('blurting_notebook_data', snapshot);
+          } catch (_) {}
+
           statusEl.textContent = `ซิงค์ Cloud แล้ว ✓ (${loadedChapters.length} บท • โหมดไม่จำกัด 1MB)`;
           statusEl.className = 'text-xs text-emerald-400 hidden sm:inline';
           return;
@@ -797,10 +813,10 @@
           }
         }
 
-        const saved = localStorage.getItem('blurting_notebook_data');
+        const saved = localStorage.getItem('blurting_backup_auto') || localStorage.getItem('blurting_notebook_data');
         if (saved) {
           applyData(JSON.parse(saved));
-          statusEl.textContent = 'โหลดจากเครื่องแล้ว ⚠️';
+          statusEl.textContent = 'โหลดจากไฟล์สำรองในเครื่อง ⚠️';
           statusEl.className = 'text-xs text-amber-400 hidden sm:inline';
         } else {
           applyData({
@@ -811,7 +827,7 @@
         }
       } catch (err) {
         console.error('Firestore load error:', err);
-        const saved = localStorage.getItem('blurting_notebook_data');
+        const saved = localStorage.getItem('blurting_backup_auto') || localStorage.getItem('blurting_notebook_data');
         if (saved) applyData(JSON.parse(saved));
         statusEl.textContent = 'ออฟไลน์ (บันทึกในเครื่อง) ⚠️';
         statusEl.className = 'text-xs text-amber-400 font-semibold hidden sm:inline';
@@ -821,8 +837,18 @@
     async function syncToServer(saveAllChapters = false) {
       const statusEl = document.getElementById('save-status');
       updateChapterImageCount();
+
+      // Safety Guard: ป้องกันการเขียนทับข้อมูลบน Cloud หาก chapters ในหน้าเว็บว่างเปล่าโดยไม่ตั้งใจ
+      if (!chapters || chapters.length === 0) {
+        console.warn('⛔ ยกเลิกการบันทึกอัตโนมัติ: ไม่มีข้อมูลบทเรียนในหน่วยความจำ');
+        return;
+      }
+
+      // สำรองลงเครื่อง 2 ชั้นเสมอ
       try {
-        localStorage.setItem('blurting_notebook_data', JSON.stringify({ folders, chapters }));
+        const snapshot = JSON.stringify({ folders, chapters, savedAt: Date.now() });
+        localStorage.setItem('blurting_notebook_data', snapshot);
+        localStorage.setItem('blurting_backup_auto', snapshot);
       } catch (_) {}
 
       statusEl.textContent = 'กำลังบันทึก...';
@@ -835,11 +861,11 @@
         }, { merge: true });
 
         const targets = saveAllChapters ? chapters : [getActive()].filter(Boolean);
-        await Promise.all(targets.map(ch => chaptersColRef.doc(ch.id).set(ch)));
+        await Promise.all(targets.map(ch => chaptersColRef.doc(ch.id).set(ch, { merge: true })));
 
         const activeBytes = getActive() ? new Blob([JSON.stringify(getActive())]).size : 0;
         const activeKB = Math.round(activeBytes / 1024);
-        statusEl.textContent = `บันทึก Cloud แล้ว ✓ (บทนี้ ${activeKB}/1024 KB)`;
+        statusEl.textContent = `บันทึก Cloud แล้ว ✓ (${chapters.length} บท • บทนี้ ${activeKB}/1024 KB)`;
         statusEl.className = activeBytes > 800000
           ? 'text-xs text-amber-400 font-semibold hidden sm:inline'
           : 'text-xs text-emerald-400 hidden sm:inline';
@@ -892,6 +918,31 @@
       localStorage.setItem('blurting_last_chapter', c.id);
       syncToServer(); renderSidebar(); renderActiveChapter();
     }
+
+    // ==================== ฟังก์ชันเลื่อนบทเรียนขึ้น-ลงภายในโฟลเดอร์ ====================
+    async function moveChapter(chapterId, direction, event) {
+      if (event) event.stopPropagation(); // กันไม่ให้เผลอคลิกเปิดบทตอนกดปุ่มลูกศร
+
+      const currentIdx = chapters.findIndex(c => c.id === chapterId);
+      if (currentIdx === -1) return;
+
+      const targetFolderId = chapters[currentIdx].folderId;
+      const folderIndices = chapters
+        .map((c, idx) => (c.folderId === targetFolderId ? idx : -1))
+        .filter(idx => idx !== -1);
+
+      const posInFolder = folderIndices.indexOf(currentIdx);
+      const swapPosInFolder = posInFolder + direction; // direction: -1 = ขึ้น, +1 = ลง
+
+      if (swapPosInFolder < 0 || swapPosInFolder >= folderIndices.length) return;
+
+      const swapIdx = folderIndices[swapPosInFolder];
+      [chapters[currentIdx], chapters[swapIdx]] = [chapters[swapIdx], chapters[currentIdx]];
+
+      renderSidebar();
+      await syncToServer(false); // อัปเดต chapterOrder ขึ้น Cloud ทันที
+    }
+
     function renderSidebar() {
       const container = document.getElementById('folder-tree');
       container.innerHTML = folders.map(f => {
@@ -905,10 +956,18 @@
                 <button onclick="deleteFolder('${f.id}')" class="px-1 py-0.5 text-zinc-500 hover:text-red-400 text-[10px]" title="ลบรายวิชา">✕</button>
               </div>
             </div>
-            ${f.collapsed ? '' : `<div class="p-1 space-y-0.5">${chs.map((ch, idx) => `
-              <button onclick="selectChapter('${ch.id}')" class="w-full text-left px-2.5 py-1.5 rounded text-xs transition truncate ${ch.id === activeId ? 'active-ch' : 'hover:bg-zinc-800/60 text-zinc-400'}">
-                ${idx + 1}. ${ch.title || 'ไม่มีชื่อบท'}
-              </button>`).join('') || '<div class="px-3 py-1.5 text-[11px] text-zinc-600">(ยังไม่มีบทเรียน)</div>'}</div>`}
+            ${f.collapsed ? '' : `<div class="p-1 space-y-0.5">${chs.map((ch, idx) => {
+              const isFirst = idx === 0;
+              const isLast = idx === chs.length - 1;
+              return `
+                <div onclick="selectChapter('${ch.id}')" class="group flex items-center justify-between gap-1 px-2.5 py-1.5 rounded text-xs transition cursor-pointer ${ch.id === activeId ? 'active-ch' : 'hover:bg-zinc-800/60 text-zinc-400'}">
+                  <span class="truncate flex-1">${idx + 1}. ${ch.title || 'ไม่มีชื่อบท'}</span>
+                  <div class="flex items-center gap-0.5 opacity-60 group-hover:opacity-100 shrink-0" onclick="event.stopPropagation()">
+                    <button onclick="moveChapter('${ch.id}', -1, event)" title="เลื่อนขึ้น" ${isFirst ? 'disabled class="px-1 text-[10px] text-zinc-700 cursor-not-allowed"' : 'class="px-1 text-[10px] text-zinc-300 hover:text-blue-400 hover:bg-zinc-700 rounded"'}>↑</button>
+                    <button onclick="moveChapter('${ch.id}', 1, event)" title="เลื่อนลง" ${isLast ? 'disabled class="px-1 text-[10px] text-zinc-700 cursor-not-allowed"' : 'class="px-1 text-[10px] text-zinc-300 hover:text-blue-400 hover:bg-zinc-700 rounded"'}>↓</button>
+                  </div>
+                </div>`;
+            }).join('') || '<div class="px-3 py-1.5 text-[11px] text-zinc-600">(ยังไม่มีบทเรียน)</div>'}</div>`}
           </div>`;
       }).join('');
     }
@@ -969,7 +1028,7 @@
       if (m === 'pdf') loadChapterPdf(activeId);
     }
 
-    // ==================== 2 & 3. Spaced Repetition + Dashboard ====================
+    // ==================== Spaced Repetition + Dashboard ====================
     function getTodayStr(offsetDays = 0) {
       const d = new Date();
       d.setDate(d.getDate() + offsetDays);
@@ -1228,7 +1287,7 @@
       window.addEventListener('resize', () => { const ch = getActive(); if (ch) resizeAndLoadCanvas(ch.drawingData || ''); });
     })();
 
-    // ==================== 4. Undo / Redo ที่ย้อนได้จริง ====================
+    // ==================== Undo / Redo ที่ย้อนได้จริง ====================
     function changeZoom(d) { currentZoom = Math.max(70, Math.min(160, currentZoom + d)); document.getElementById('zoom-label').textContent = currentZoom + '%'; document.getElementById('note-view').style.fontSize = currentZoom + '%'; setTimeout(() => resizeAndLoadCanvas(getActive()?.drawingData || ''), 50); }
     function resetZoom() { currentZoom = 100; document.getElementById('zoom-label').textContent = '100%'; document.getElementById('note-view').style.fontSize = '100%'; setTimeout(() => resizeAndLoadCanvas(getActive()?.drawingData || ''), 50); }
     function pushHistory() {
@@ -1341,7 +1400,7 @@
       }
     });
 
-    // ==================== 5. วางตำแหน่งเมนูไฮไลท์ไม่ทับบรรทัดที่แก้ไข ====================
+    // ==================== วางตำแหน่งเมนูไฮไลท์ไม่ทับบรรทัดที่แก้ไข ====================
     function positionContextMenu(rect) {
       const m = document.getElementById('context-menu');
       m.classList.remove('hidden');
@@ -1760,7 +1819,7 @@ ${extractedContent}`;
       syncToServer(); renderActiveChapter();
     }
 
-    // ==================== 1. แก้ไขคำที่ระบบจำว่าถูก (accepted) ====================
+    // ==================== แก้ไขคำที่ระบบจำว่าถูก (accepted) ====================
     function renderAcceptedTags(q) {
       if (!q.accepted || !Object.keys(q.accepted).length) return '';
       const chips = [];
