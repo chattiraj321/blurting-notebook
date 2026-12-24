@@ -183,8 +183,8 @@
       <div id="sticky-note-toolbar" class="bg-zinc-950/95 backdrop-blur border-b border-zinc-800 px-4 sm:px-8 py-2 shrink-0 z-20">
         <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-1.5 flex-wrap text-xs">
-            <button onclick="undoAction()" class="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700" title="ย้อนกลับ (Ctrl+Z)">↩</button>
-            <button onclick="redoAction()" class="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700" title="ทำซ้ำ (Ctrl+Y)">↪</button>
+            <button onclick="undoAction()" class="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700">↩</button>
+            <button onclick="redoAction()" class="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700">↪</button>
             <span class="text-zinc-700 mx-0.5">|</span>
             <div class="flex items-center bg-zinc-900 border border-zinc-700 rounded overflow-hidden">
               <button onclick="changeZoom(-10)" class="px-2 py-1 hover:bg-zinc-700 text-zinc-200">−</button>
@@ -192,14 +192,14 @@
               <button onclick="changeZoom(10)" class="px-2 py-1 hover:bg-zinc-700 text-zinc-200">+</button>
             </div>
             <span class="text-zinc-700 mx-0.5">|</span>
-            <button onmousedown="event.preventDefault()" onclick="applyHighlight('hl-yellow')" class="px-2 py-1 rounded bg-yellow-900/70 hover:bg-yellow-800 text-yellow-200 border border-yellow-700" title="กลไกหลัก / Key Concept">กลไก</button>
-            <button onmousedown="event.preventDefault()" onclick="applyHighlight('hl-green')" class="px-2 py-1 rounded bg-green-900/70 hover:bg-green-800 text-green-200 border border-green-700" title="อาการ / Signs & Symptoms">อาการ</button>
-            <button onmousedown="event.preventDefault()" onclick="applyHighlight('hl-blue')" class="px-2 py-1 rounded bg-blue-900/70 hover:bg-blue-800 text-blue-200 border border-blue-700" title="Anatomy / สรีระปกติ">ปกติ</button>
-            <button onmousedown="event.preventDefault()" onclick="applyHighlight('hl-pink')" class="px-2 py-1 rounded bg-pink-900/70 hover:bg-pink-800 text-pink-200 border border-pink-700" title="ยา / การรักษา">ยา/รักษา</button>
-            <button onmousedown="event.preventDefault()" onclick="applyHighlight('hl-orange')" class="px-2 py-1 rounded bg-orange-900/70 hover:bg-orange-800 text-orange-200 border border-orange-700" title="พยาธิสภาพ / โรค / Risk factor">โรค/พยาธิ</button>
-            <button onmousedown="event.preventDefault()" onclick="applyHighlight('hl-purple')" class="px-2 py-1 rounded bg-purple-900/70 hover:bg-purple-800 text-purple-200 border border-purple-700" title="เอนไซม์ / ฮอร์โมน / ตัวเลขเกณฑ์">เอนไซม์/เลข</button>
-            <button onmousedown="event.preventDefault()" onclick="applyHighlight('hl-red')" class="px-2 py-1 rounded bg-red-900/70 hover:bg-red-800 text-red-200 border border-red-700" title="Red flag / ข้อยกเว้น / ออกสอบ">ออกสอบ!</button>
-            <button onmousedown="event.preventDefault()" onclick="removeHighlight()" class="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700">ล้าง</button>
+            <button onclick="applyHighlight('hl-yellow')" class="px-2 py-1 rounded bg-yellow-900/70 hover:bg-yellow-800 text-yellow-200 border border-yellow-700" title="กลไกหลัก / Key Concept">กลไก</button>
+            <button onclick="applyHighlight('hl-green')" class="px-2 py-1 rounded bg-green-900/70 hover:bg-green-800 text-green-200 border border-green-700" title="อาการ / Signs & Symptoms">อาการ</button>
+            <button onclick="applyHighlight('hl-blue')" class="px-2 py-1 rounded bg-blue-900/70 hover:bg-blue-800 text-blue-200 border border-blue-700" title="Anatomy / สรีระปกติ">ปกติ</button>
+            <button onclick="applyHighlight('hl-pink')" class="px-2 py-1 rounded bg-pink-900/70 hover:bg-pink-800 text-pink-200 border border-pink-700" title="ยา / การรักษา">ยา/รักษา</button>
+            <button onclick="applyHighlight('hl-orange')" class="px-2 py-1 rounded bg-orange-900/70 hover:bg-orange-800 text-orange-200 border border-orange-700" title="พยาธิสภาพ / โรค / Risk factor">โรค/พยาธิ</button>
+            <button onclick="applyHighlight('hl-purple')" class="px-2 py-1 rounded bg-purple-900/70 hover:bg-purple-800 text-purple-200 border border-purple-700" title="เอนไซม์ / ฮอร์โมน / ตัวเลขเกณฑ์">เอนไซม์/เลข</button>
+            <button onclick="applyHighlight('hl-red')" class="px-2 py-1 rounded bg-red-900/70 hover:bg-red-800 text-red-200 border border-red-700" title="Red flag / ข้อยกเว้น / ออกสอบ">ออกสอบ!</button>
+            <button onclick="removeHighlight()" class="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700">ล้าง</button>
             <span class="text-zinc-700 mx-0.5">|</span>
             <button onclick="triggerImageInsert(null)" class="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-600">🖼️ รูปภาพ</button>
             <span class="text-zinc-700 mx-0.5">|</span>
@@ -718,9 +718,7 @@
 
     firebase.initializeApp(firebaseConfig);
     const db = firebase.firestore();
-    // 3. ระบบเก็บข้อมูลแบบแยก Document ต่อ 1 บทเรียน (Bypass 1MB limit!)
     const docRef = db.collection('notebooks').doc('my_blurting_data');
-    const chaptersCol = docRef.collection('chapters');
 
     let chapters = [];
     let folders = [];
@@ -794,47 +792,24 @@
       else if (savedMode && ['note', 'pdf', 'quiz', 'stats'].includes(savedMode)) switchMode(savedMode);
     }
 
-    // โหลดข้อมูลรองรับทั้งโครงสร้างใหม่ (แยก Collection เกิน 1MB) และย้ายข้อมูลเก่าให้อัตโนมัติ
     async function loadData() {
       const statusEl = document.getElementById('save-status');
       try {
         statusEl.textContent = 'กำลังโหลดจาก Cloud...';
-        const metaSnap = await docRef.get();
-        if (metaSnap.exists) {
-          const metaData = metaSnap.data();
-          let loadedChapters = [];
-
-          // ถ้าระบบอัปเกรดเป็นแบบแยก Sub-collection แล้ว (sharded)
-          if (metaData.isSharded) {
-            const chSnap = await chaptersCol.get();
-            const map = {};
-            chSnap.forEach(doc => { map[doc.id] = doc.data(); });
-            if (Array.isArray(metaData.chapterOrder)) {
-              loadedChapters = metaData.chapterOrder.map(id => map[id]).filter(Boolean);
-              // เผื่อมีบทที่ตกหล่นจาก order
-              Object.keys(map).forEach(id => {
-                if (!metaData.chapterOrder.includes(id)) loadedChapters.push(map[id]);
-              });
-            } else {
-              loadedChapters = Object.values(map);
-            }
-          } else {
-            // ข้อมูลแบบเดิม (รวมใน document เดียว)
-            loadedChapters = metaData.chapters || [];
-          }
-
-          const combined = { folders: metaData.folders || [], chapters: loadedChapters };
+        const snap = await docRef.get();
+        if (snap.exists) {
+          const cloudData = snap.data();
           const localStr = localStorage.getItem('blurting_notebook_data');
           if (localStorage.getItem('blurting_unsynced') === '1' && localStr) {
             applyData(JSON.parse(localStr));
             statusEl.textContent = '⚠️ โหลดข้อมูลล่าสุดจากเครื่อง (รอซิงค์ขึ้น Cloud)';
             statusEl.className = 'text-xs text-amber-400 font-semibold hidden sm:inline';
           } else {
-            const jsonStr = JSON.stringify(combined);
+            const jsonStr = JSON.stringify(cloudData);
             try { localStorage.setItem('blurting_notebook_data', jsonStr); } catch (_) {}
-            applyData(combined);
+            applyData(cloudData);
             const kb = Math.round(new Blob([jsonStr]).size / 1024);
-            statusEl.textContent = `ซิงค์ Cloud แล้ว ✓ (${kb} KB • ไม่จำกัด 1MB)`;
+            statusEl.textContent = `ซิงค์ Cloud แล้ว ✓ (${kb}/1024 KB)`;
             statusEl.className = 'text-xs text-emerald-400 hidden sm:inline';
           }
         } else {
@@ -844,7 +819,9 @@
             chapters: [{ id: 'ch_welcome', folderId: 'f_default', title: 'บทเรียนแรก', content: '# ยินดีต้อนรับสู่สมุดจด Blurting\nกดปุ่ม **แก้ไข** เพื่อเริ่มจดได้ทันที', renderedHtml: '', drawingData: '', pdfAnnotations: {}, quizzes: [], studyHistory: [] }]
           };
           applyData(initialData);
-          await syncToServer();
+          await docRef.set(initialData);
+          statusEl.textContent = 'ซิงค์ Cloud แล้ว ✓';
+          statusEl.className = 'text-xs text-emerald-400 hidden sm:inline';
         }
       } catch (err) {
         console.error('Firestore load error:', err);
@@ -859,8 +836,7 @@
       }
     }
 
-    // บันทึกแบบแยก Document ต่อ 1 บทเรียน (แก้ปัญหาลิมิต 1024 KB ของ Firestore!)
-    async function syncToServer(onlyChapterId = null) {
+    async function syncToServer() {
       const payload = { folders, chapters };
       const statusEl = document.getElementById('save-status');
       const jsonStr = JSON.stringify(payload);
@@ -874,39 +850,19 @@
       localStorage.setItem('blurting_unsynced', '1');
       try { localStorage.setItem('blurting_notebook_data', jsonStr); } catch (_) {}
 
+      if (sizeBytes > 950000) {
+        statusEl.textContent = `⚠️ ข้อมูลใหญ่เกิน 1MB (${sizeKB} KB) — กด "สำรอง JSON" ทันที!`;
+        statusEl.className = 'text-xs text-red-400 font-bold hidden sm:inline';
+        return;
+      }
+
       try {
-        // อัปเดต Metadata (เฉพาะรายวิชาและลำดับบทเรียน ขนาดเล็กมาก)
-        await docRef.set({
-          isSharded: true,
-          folders,
-          chapterOrder: chapters.map(c => c.id),
-          updatedAt: Date.now()
-        });
-
-        // บันทึกเนื้อหาบทเรียนแยกเป็น Document ย่อย (ได้บทละ 1MB แทนที่จะรวมทั้งหมด 1MB!)
-        if (onlyChapterId) {
-          const targetCh = chapters.find(c => c.id === onlyChapterId);
-          if (targetCh) {
-            await chaptersCol.doc(targetCh.id).set(targetCh);
-          }
-        } else {
-          // บันทึกทุกบทที่มีอยู่ใน Batch
-          const existingSnap = await chaptersCol.get();
-          const currentIds = new Set(chapters.map(c => c.id));
-          const batch = db.batch();
-          // ลบบทที่ถูกลบออกไปแล้วออกจาก Cloud
-          existingSnap.forEach(doc => {
-            if (!currentIds.has(doc.id)) batch.delete(doc.ref);
-          });
-          chapters.forEach(ch => {
-            batch.set(chaptersCol.doc(ch.id), ch);
-          });
-          await batch.commit();
-        }
-
+        await docRef.set(payload);
         localStorage.removeItem('blurting_unsynced');
-        statusEl.textContent = `บันทึก Cloud แล้ว ✓ (${sizeKB} KB • ไม่จำกัด 1MB)`;
-        statusEl.className = 'text-xs text-emerald-400 hidden sm:inline';
+        statusEl.textContent = `บันทึก Cloud แล้ว ✓ (${sizeKB}/1024 KB)`;
+        statusEl.className = sizeBytes > 750000
+          ? 'text-xs text-amber-400 font-semibold hidden sm:inline'
+          : 'text-xs text-emerald-400 hidden sm:inline';
       } catch (err) {
         console.error('Firestore save error:', err);
         statusEl.textContent = `บันทึกในเครื่องแล้ว (Cloud ขัดข้อง) ⚠️ [${sizeKB} KB]`;
@@ -948,7 +904,7 @@
       const c = { id: 'ch_' + Date.now(), folderId: fid, title: `บทใหม่`, content: '', renderedHtml: '', drawingData: '', pdfAnnotations: {}, quizzes: [], studyHistory: [] };
       chapters.push(c); activeId = c.id;
       localStorage.setItem('blurting_last_chapter', c.id);
-      syncToServer(c.id); renderSidebar(); renderActiveChapter();
+      syncToServer(); renderSidebar(); renderActiveChapter();
     }
 
     function updateSidebarDueBadge() {
@@ -1011,7 +967,7 @@
       setTimeout(() => resizeAndLoadCanvas(ch.drawingData || ''), 50);
       if (currentMode === 'pdf') loadChapterPdf(ch.id);
     }
-    function renameChapter(t) { const ch = getActive(); if (!ch) return; ch.title = t; syncToServer(ch.id); renderSidebar(); }
+    function renameChapter(t) { const ch = getActive(); if (!ch) return; ch.title = t; syncToServer(); renderSidebar(); }
     function deleteCurrentChapter() { if (chapters.length <= 1) return alert('ต้องเหลืออย่างน้อย 1 บทครับ'); if (!confirm('ต้องการลบบทนี้ใช่ไหม?')) return; chapters = chapters.filter(c => c.id !== activeId); activeId = chapters[0].id; localStorage.setItem('blurting_last_chapter', activeId); syncToServer(); renderSidebar(); renderActiveChapter(); }
 
     function switchMode(m) {
@@ -1096,19 +1052,19 @@
     function addPdfNoteBox() {
       if (!pdfDoc) return alert('กรุณาอัปโหลดไฟล์ PDF ก่อนครับ');
       getCurrentPageAnnotations().push({ id: 'pn_' + Date.now(), type: 'text', x: 40, y: 60, w: 280, h: 120, html: '• <strong>หัวข้อ:</strong> คลุมข้อความเพื่อไฮไลท์สีได้' });
-      renderPdfAnnotations(); syncToServer(activeId);
+      renderPdfAnnotations(); syncToServer();
     }
     async function handlePdfOverlayImgUpload(e) {
       if (!pdfDoc) { alert('กรุณาอัปโหลดไฟล์ PDF ก่อนครับ'); return; }
       const file = e.target.files[0]; if (!file) return;
       const uploadedUrl = await uploadImageToSupabase(file);
       getCurrentPageAnnotations().push({ id: 'pi_' + Date.now(), type: 'image', x: 60, y: 80, w: 260, h: null, src: uploadedUrl });
-      renderPdfAnnotations(); syncToServer(activeId); e.target.value = '';
+      renderPdfAnnotations(); syncToServer(); e.target.value = '';
     }
     function deletePdfAnnotation(id) {
       const ch = getActive(); if (!ch.pdfAnnotations || !ch.pdfAnnotations[pdfPageNum]) return;
       ch.pdfAnnotations[pdfPageNum] = ch.pdfAnnotations[pdfPageNum].filter(a => a.id !== id);
-      renderPdfAnnotations(); syncToServer(activeId);
+      renderPdfAnnotations(); syncToServer();
     }
     function savePdfAnnotations(showToast = true) {
       const layer = document.getElementById('pdf-annotations-layer'), ch = getActive();
@@ -1122,7 +1078,7 @@
         updated.push(obj);
       });
       ch.pdfAnnotations[pdfPageNum] = updated;
-      syncToServer(ch.id);
+      syncToServer();
       if (showToast) document.getElementById('save-status').textContent = 'บันทึกโน้ตบน PDF แล้ว ✓';
     }
     function renderPdfAnnotations() {
@@ -1181,7 +1137,7 @@
     function clearDrawing() {
       if (!confirm('ล้างลายเส้นทั้งหมดในบทนี้ใช่ไหม?')) return;
       document.getElementById('draw-canvas').getContext('2d').clearRect(0, 0, document.getElementById('draw-canvas').width, document.getElementById('draw-canvas').height);
-      const ch = getActive(); if (ch) { ch.drawingData = ''; syncToServer(ch.id); }
+      const ch = getActive(); if (ch) { ch.drawingData = ''; syncToServer(); }
     }
     (function initCanvasEvents() {
       const canvas = document.getElementById('draw-canvas');
@@ -1197,107 +1153,17 @@
         else { ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = drawColor; ctx.lineWidth = Math.max(1.5, pressure * 4.5); ctx.globalAlpha = 1; }
         ctx.stroke(); lastX = p.x; lastY = p.y;
       });
-      const stopDraw = () => { if (!isDrawing) return; isDrawing = false; const ch = getActive(); if (ch) { ch.drawingData = canvas.toDataURL('image/png'); syncToServer(ch.id); } };
+      const stopDraw = () => { if (!isDrawing) return; isDrawing = false; const ch = getActive(); if (ch) { ch.drawingData = canvas.toDataURL('image/png'); syncToServer(); } };
       canvas.addEventListener('pointerup', stopDraw); canvas.addEventListener('pointercancel', stopDraw);
       window.addEventListener('resize', () => { const ch = getActive(); if (ch) resizeAndLoadCanvas(ch.drawingData || ''); });
     })();
 
-    // ---------- 1. Improved Note Undo / Redo (ย้อนกลับได้จริงทั้งตอนพิมพ์และไฮไลท์) ----------
-    let inputHistoryTimer = null;
-    function pushHistory() {
-      const v = document.getElementById('note-view');
-      if (!v) return;
-      const html = v.innerHTML;
-      if (undoStack.length && undoStack[undoStack.length - 1] === html) return;
-      undoStack.push(html);
-      if (undoStack.length > 50) undoStack.shift();
-      redoStack = [];
-    }
-
-    document.getElementById('note-view').addEventListener('input', () => {
-      clearTimeout(inputHistoryTimer);
-      inputHistoryTimer = setTimeout(() => {
-        pushHistory();
-        const ch = getActive();
-        if (ch) { ch.renderedHtml = document.getElementById('note-view').innerHTML; syncToServer(ch.id); }
-      }, 450);
-    });
-
-    function undoAction() {
-      const v = document.getElementById('note-view');
-      const ed = document.getElementById('note-editor');
-      if (!ed.classList.contains('hidden')) {
-        ed.focus();
-        document.execCommand('undo');
-        return;
-      }
-      if (!undoStack.length) return;
-      const cur = v.innerHTML;
-      const prev = undoStack.pop();
-      if (prev === cur && undoStack.length) {
-        redoStack.push(cur);
-        v.innerHTML = undoStack.pop();
-      } else {
-        redoStack.push(cur);
-        v.innerHTML = prev;
-      }
-      bindImageWrappers();
-      const ch = getActive();
-      if (ch) { ch.renderedHtml = v.innerHTML; syncToServer(ch.id); }
-    }
-
-    function redoAction() {
-      const v = document.getElementById('note-view');
-      const ed = document.getElementById('note-editor');
-      if (!ed.classList.contains('hidden')) {
-        ed.focus();
-        document.execCommand('redo');
-        return;
-      }
-      if (!redoStack.length) return;
-      undoStack.push(v.innerHTML);
-      v.innerHTML = redoStack.pop();
-      bindImageWrappers();
-      const ch = getActive();
-      if (ch) { ch.renderedHtml = v.innerHTML; syncToServer(ch.id); }
-    }
-
-    // รองรับคีย์ลัด Ctrl+Z / Ctrl+Y / Cmd+Z ในหน้าจดโน้ต
-    document.addEventListener('keydown', (e) => {
-      if (currentMode !== 'note') return;
-      const ed = document.getElementById('note-editor');
-      if (!ed.classList.contains('hidden')) return;
-      if (!document.getElementById('learn-overlay').classList.contains('hidden')) return;
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
-        e.preventDefault();
-        if (e.shiftKey) redoAction();
-        else undoAction();
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
-        e.preventDefault();
-        redoAction();
-      }
-    });
-
-    // ---------- 2. Smart Context Menu Positioning (ไม่ทับบรรทัดที่กำลังแก้ไข/ไฮไลท์) ----------
-    function positionContextMenu(rect) {
-      const m = document.getElementById('context-menu');
-      m.classList.remove('hidden');
-      const menuW = m.offsetWidth || 380;
-      const menuH = m.offsetHeight || 44;
-      const gap = 14;
-      let left = Math.max(10, Math.min(rect.left, window.innerWidth - menuW - 10));
-      let top = rect.top - menuH - gap;
-      // ถ้าด้านบนชิดขอบจอเกินไป ให้สลับไปแสดงด้านล่างของบรรทัดแทน เพื่อไม่ให้ทับข้อความ
-      if (top < 12) {
-        top = rect.bottom + gap;
-      }
-      m.style.left = left + 'px';
-      m.style.top = Math.min(top, window.innerHeight - menuH - 10) + 'px';
-    }
-
     // ---------- Note / Zoom / Highlight / YouTube Links ----------
     function changeZoom(d) { currentZoom = Math.max(70, Math.min(160, currentZoom + d)); document.getElementById('zoom-label').textContent = currentZoom + '%'; document.getElementById('note-view').style.fontSize = currentZoom + '%'; setTimeout(() => resizeAndLoadCanvas(getActive()?.drawingData || ''), 50); }
     function resetZoom() { currentZoom = 100; document.getElementById('zoom-label').textContent = '100%'; document.getElementById('note-view').style.fontSize = '100%'; setTimeout(() => resizeAndLoadCanvas(getActive()?.drawingData || ''), 50); }
+    function pushHistory() { const v = document.getElementById('note-view'); undoStack.push(v.innerHTML); if (undoStack.length > 30) undoStack.shift(); redoStack = []; }
+    function undoAction() { if (isDirectEditing) { document.execCommand('undo'); return; } if (!undoStack.length) return; const v = document.getElementById('note-view'); redoStack.push(v.innerHTML); v.innerHTML = undoStack.pop(); bindImageWrappers(); getActive().renderedHtml = v.innerHTML; syncToServer(); }
+    function redoAction() { if (isDirectEditing) { document.execCommand('redo'); return; } if (!redoStack.length) return; const v = document.getElementById('note-view'); undoStack.push(v.innerHTML); v.innerHTML = redoStack.pop(); bindImageWrappers(); getActive().renderedHtml = v.innerHTML; syncToServer(); }
     function formatLatex(t) { return t.replace(/\$([^$]+)\$/g, (_, e) => e.replace(/\\uparrow/g,'↑').replace(/\\downarrow/g,'↓').replace(/\\rightarrow|\\to/g,'→').replace(/\\leftarrow/g,'←').replace(/\\le|\\leq/g,'≤').replace(/\\ge|\\geq/g,'≥').replace(/\\text\{([^}]+)\}/g,'$1').replace(/\\mathrm\{([^}]+)\}/g,'$1').replace(/\^\{([^}]+)\}/g,'<sup>$1</sup>').replace(/\^([a-zA-Z0-9+\-]+)/g,'<sup>$1</sup>').replace(/_\{([^}]+)\}/g,'<sub>$1</sub>').replace(/_([a-zA-Z0-9+\-]+)/g,'<sub>$1</sub>').replace(/\\/g,'')); }
     function parseMarkdown(md) {
       if (!md) return '<p class="text-zinc-500">(ยังไม่มีเนื้อหา กด "✏️ แก้ไข" เพื่อเริ่มพิมพ์ หรือ "&lt;/&gt; Markdown")</p>';
@@ -1327,15 +1193,15 @@
       isDirectEditing = !isDirectEditing; v.contentEditable = isDirectEditing ? 'true' : 'false'; v.classList.toggle('editing-active', isDirectEditing);
       btn.textContent = isDirectEditing ? '✅ เสร็จสิ้น' : '✏️ แก้ไข';
       btn.className = isDirectEditing ? "px-3 py-1 text-xs sm:text-sm bg-emerald-700 hover:bg-emerald-600 text-white rounded-md font-medium transition" : "px-3 py-1 text-xs sm:text-sm bg-zinc-800 hover:bg-zinc-700 text-white rounded-md font-medium border border-zinc-700 transition";
-      if (isDirectEditing) { pushHistory(); v.focus(); } else manualSave();
+      if (isDirectEditing) v.focus(); else manualSave();
     }
     function toggleRawMarkdown() { if (drawTool) setDrawTool(null); const v = document.getElementById('note-view'), ed = document.getElementById('note-editor'), s = ed.classList.contains('hidden'); ed.classList.toggle('hidden', !s); v.classList.toggle('hidden', s); document.getElementById('draw-canvas').classList.toggle('hidden', s); if (s) { isDirectEditing = false; v.contentEditable = 'false'; v.classList.remove('editing-active'); document.getElementById('btn-edit-note').textContent = '✏️ แก้ไข'; ed.focus(); } }
-    function manualSave() { const ch = getActive(); if (!ch) return; const v = document.getElementById('note-view'), ed = document.getElementById('note-editor'); if (!ed.classList.contains('hidden')) { const imgs = Array.from(v.querySelectorAll('.img-wrapper')).map(e => e.outerHTML); ch.content = ed.value; ch.renderedHtml = parseMarkdown(ch.content) + imgs.join(''); ed.classList.add('hidden'); v.classList.remove('hidden'); document.getElementById('draw-canvas').classList.remove('hidden'); renderActiveChapter(); } else { ch.renderedHtml = v.innerHTML; } syncToServer(ch.id); }
+    function manualSave() { const ch = getActive(); if (!ch) return; const v = document.getElementById('note-view'), ed = document.getElementById('note-editor'); if (!ed.classList.contains('hidden')) { const imgs = Array.from(v.querySelectorAll('.img-wrapper')).map(e => e.outerHTML); ch.content = ed.value; ch.renderedHtml = parseMarkdown(ch.content) + imgs.join(''); ed.classList.add('hidden'); v.classList.remove('hidden'); document.getElementById('draw-canvas').classList.remove('hidden'); renderActiveChapter(); } else { ch.renderedHtml = v.innerHTML; } syncToServer(); }
     function createImageElement(src) { const w = document.createElement('div'); w.className = 'img-wrapper'; w.draggable = true; w.contentEditable = false; w.style.width = '55%'; w.innerHTML = `<div class="img-controls"><button onclick="resizeImg(this,-10)" class="text-[11px] px-1.5 text-zinc-200 hover:bg-zinc-700 rounded">−</button><button onclick="resizeImg(this,10)" class="text-[11px] px-1.5 text-zinc-200 hover:bg-zinc-700 rounded">+</button><button onclick="deleteImg(this)" class="text-[11px] px-1.5 text-red-400 hover:bg-red-900 rounded">🗑️</button></div><img src="${src}">`; return w; }
-    function insertImageNode(w) { const v = document.getElementById('note-view'); if (targetNodeForImage && v.contains(targetNodeForImage)) targetNodeForImage.parentNode.insertBefore(w, targetNodeForImage.nextSibling); else v.appendChild(w); bindImageWrappers(); getActive().renderedHtml = v.innerHTML; syncToServer(activeId); }
-    function resizeImg(b, d) { pushHistory(); const w = b.closest('.img-wrapper'); const pw = w.parentElement.clientWidth || 700; w.style.width = Math.max(15, Math.min(100, Math.round((w.offsetWidth/pw)*100)+d)) + '%'; getActive().renderedHtml = document.getElementById('note-view').innerHTML; syncToServer(activeId); }
-    function deleteImg(b) { pushHistory(); b.closest('.img-wrapper').remove(); getActive().renderedHtml = document.getElementById('note-view').innerHTML; syncToServer(activeId); }
-    function bindImageWrappers() { const v = document.getElementById('note-view'); v.querySelectorAll('.img-wrapper').forEach(w => { w.draggable = true; w.contentEditable = false; w.addEventListener('dragstart', () => { draggedImgWrapper = w; w.classList.add('opacity-50'); }); w.addEventListener('dragend', () => { w.classList.remove('opacity-50'); draggedImgWrapper = null; getActive().renderedHtml = v.innerHTML; syncToServer(activeId); }); }); }
+    function insertImageNode(w) { const v = document.getElementById('note-view'); if (targetNodeForImage && v.contains(targetNodeForImage)) targetNodeForImage.parentNode.insertBefore(w, targetNodeForImage.nextSibling); else v.appendChild(w); bindImageWrappers(); getActive().renderedHtml = v.innerHTML; syncToServer(); }
+    function resizeImg(b, d) { pushHistory(); const w = b.closest('.img-wrapper'); const pw = w.parentElement.clientWidth || 700; w.style.width = Math.max(15, Math.min(100, Math.round((w.offsetWidth/pw)*100)+d)) + '%'; getActive().renderedHtml = document.getElementById('note-view').innerHTML; syncToServer(); }
+    function deleteImg(b) { pushHistory(); b.closest('.img-wrapper').remove(); getActive().renderedHtml = document.getElementById('note-view').innerHTML; syncToServer(); }
+    function bindImageWrappers() { const v = document.getElementById('note-view'); v.querySelectorAll('.img-wrapper').forEach(w => { w.draggable = true; w.contentEditable = false; w.addEventListener('dragstart', () => { draggedImgWrapper = w; w.classList.add('opacity-50'); }); w.addEventListener('dragend', () => { w.classList.remove('opacity-50'); draggedImgWrapper = null; getActive().renderedHtml = v.innerHTML; syncToServer(); }); }); }
     document.getElementById('note-view').addEventListener('dragover', e => { if (!draggedImgWrapper) return; e.preventDefault(); const v = document.getElementById('note-view'), t = e.target.closest('p,li,h1,h2,h3,h4,hr,.img-wrapper'); if (t && t !== draggedImgWrapper && v.contains(t)) { const r = t.getBoundingClientRect(); t.parentNode.insertBefore(draggedImgWrapper, e.clientY < r.top + r.height/2 ? t : t.nextSibling); } });
     document.getElementById('note-view').addEventListener('drop', async e => {
       if (draggedImgWrapper) return;
@@ -1363,7 +1229,10 @@
       sel.removeAllRanges(); sel.addRange(range);
       document.getElementById('ctx-highlight-group').classList.remove('hidden');
       document.getElementById('ctx-image-group').classList.add('hidden');
-      positionContextMenu(rect);
+      const m = document.getElementById('context-menu');
+      m.style.left = Math.max(10, Math.min(rect.left, window.innerWidth - 380)) + 'px';
+      m.style.top = Math.max(10, rect.top - 52) + 'px';
+      m.classList.remove('hidden');
     });
 
     document.getElementById('note-view').addEventListener('dblclick', (e) => {
@@ -1396,13 +1265,12 @@
       const text = (e.clipboardData || window.clipboardData)?.getData('text/plain')?.trim();
       if (!text || !/^https?:\/\/\S+$/i.test(text)) return;
       e.preventDefault();
-      pushHistory();
       const isYt = /youtube\.com|youtu\.be/i.test(text);
       const label = isYt ? `▶️ ${text}` : text;
       const html = `<a href="${text}" target="_blank" rel="noopener noreferrer" contenteditable="false" class="note-link">${label}</a>&nbsp;`;
       document.execCommand('insertHTML', false, html);
       getActive().renderedHtml = document.getElementById('note-view').innerHTML;
-      syncToServer(activeId);
+      syncToServer();
     });
 
     function triggerImageInsert(n) { if (n !== null) targetNodeForImage = n; document.getElementById('img-upload-input').click(); }
@@ -1420,15 +1288,7 @@
     }
     async function handleImageUpload(e) { const f = e.target.files[0]; if (!f) return; const uploadedUrl = await uploadImageToSupabase(f); pushHistory(); insertImageNode(createImageElement(uploadedUrl)); e.target.value = ''; }
 
-    document.getElementById('note-view').addEventListener('contextmenu', e => {
-      e.preventDefault();
-      const b = e.target.closest('p,li,h1,h2,h3,h4,hr,.img-wrapper');
-      if (b) targetNodeForImage = b;
-      const hasSel = window.getSelection() && !window.getSelection().isCollapsed;
-      document.getElementById('ctx-highlight-group').classList.toggle('hidden', !hasSel);
-      document.getElementById('ctx-image-group').classList.toggle('hidden', hasSel);
-      positionContextMenu({ left: e.clientX, top: e.clientY, bottom: e.clientY + 20 });
-    });
+    document.getElementById('note-view').addEventListener('contextmenu', e => { e.preventDefault(); const b = e.target.closest('p,li,h1,h2,h3,h4,hr,.img-wrapper'); if (b) targetNodeForImage = b; const hasSel = window.getSelection() && !window.getSelection().isCollapsed; document.getElementById('ctx-highlight-group').classList.toggle('hidden', !hasSel); document.getElementById('ctx-image-group').classList.toggle('hidden', hasSel); const m = document.getElementById('context-menu'); m.style.left = Math.min(e.clientX, window.innerWidth - 380) + 'px'; m.style.top = Math.min(e.clientY, window.innerHeight - 54) + 'px'; m.classList.remove('hidden'); });
 
     let selTimer = null;
     document.addEventListener('selectionchange', () => {
@@ -1445,7 +1305,10 @@
         if (rect.width === 0 && rect.height === 0) return;
         document.getElementById('ctx-highlight-group').classList.remove('hidden');
         document.getElementById('ctx-image-group').classList.add('hidden');
-        positionContextMenu(rect);
+        const m = document.getElementById('context-menu');
+        m.style.left = Math.max(10, Math.min(rect.left, window.innerWidth - 380)) + 'px';
+        m.style.top = Math.max(10, rect.top - 52) + 'px';
+        m.classList.remove('hidden');
       }, 220);
     });
 
@@ -1462,7 +1325,7 @@
       const zwsp = document.createTextNode('\u200B'); m.parentNode.insertBefore(zwsp, m.nextSibling);
       const newRange = document.createRange(); newRange.setStartAfter(zwsp); newRange.collapse(true);
       sel.removeAllRanges(); sel.addRange(newRange);
-      if (inNote) { getActive().renderedHtml = noteView.innerHTML; syncToServer(activeId); }
+      if (inNote) { getActive().renderedHtml = noteView.innerHTML; syncToServer(); }
       if (inPdf) savePdfAnnotations(false);
     }
     function removeHighlight(explicitMark = null) {
@@ -1486,7 +1349,7 @@
       }
       if (sel) sel.removeAllRanges(); hideContextMenu();
       if (currentMode === 'pdf') savePdfAnnotations(false);
-      else { getActive().renderedHtml = document.getElementById('note-view').innerHTML; syncToServer(activeId); }
+      else { getActive().renderedHtml = document.getElementById('note-view').innerHTML; syncToServer(); }
     }
     function searchSelectedText() {
       const text = window.getSelection()?.toString().trim(); if (!text) return;
@@ -1611,7 +1474,7 @@ ${extractedContent}`;
         added++;
       }
       document.getElementById('new-quiz-input-bulk').value = '';
-      syncToServer(ch.id); renderActiveChapter();
+      syncToServer(); renderActiveChapter();
       alert(`สร้างการ์ดสำเร็จ ${added} ข้อ (รองรับ 2 รูป/ข้อ, แยก EN-TH และจำกัดไม่เกิน 3 [ ] แล้วครับ)`);
     }
 
@@ -1639,7 +1502,7 @@ ${extractedContent}`;
       if (!added) return alert('กรุณาครอบคำตอบด้วยวงเล็บเหลี่ยม เช่น [HCO3-]');
       document.getElementById('new-quiz-input-en').value = '';
       document.getElementById('new-quiz-input-th').value = '';
-      syncToServer(ch.id); renderActiveChapter();
+      syncToServer(); renderActiveChapter();
     }
     function toggleQuizEdit(qid, s) { document.getElementById(`q-view-${qid}`).classList.toggle('hidden', s); document.getElementById(`q-edit-${qid}`).classList.toggle('hidden', !s); }
     function saveQuizEdit(qid) {
@@ -1648,11 +1511,11 @@ ${extractedContent}`;
       const tTh = document.getElementById(`q-textarea-th-${qid}`).value.trim();
       if (!tEn && !tTh) return alert('กรุณากรอกโจทย์อย่างน้อย 1 ภาษา');
       q.textEn = tEn; q.text = tTh || tEn;
-      syncToServer(activeId); renderActiveChapter();
+      syncToServer(); renderActiveChapter();
     }
-    function deleteQuiz(qid) { if (!confirm('ลบการ์ดคำถามนี้ใช่ไหม?')) return; const ch = getActive(); ch.quizzes = ch.quizzes.filter(q => q.id !== qid); selectedQuizIds.delete(qid); syncToServer(ch.id); renderActiveChapter(); }
-    function toggleHideQuiz(qid) { const q = getActive().quizzes.find(x => x.id === qid); q.hidden = !q.hidden; syncToServer(activeId); renderActiveChapter(); }
-    function toggleCardFlag(qid, field) { const q = getActive().quizzes.find(x => x.id === qid); q[field] = !q[field]; syncToServer(activeId); renderActiveChapter(); }
+    function deleteQuiz(qid) { if (!confirm('ลบการ์ดคำถามนี้ใช่ไหม?')) return; const ch = getActive(); ch.quizzes = ch.quizzes.filter(q => q.id !== qid); selectedQuizIds.delete(qid); syncToServer(); renderActiveChapter(); }
+    function toggleHideQuiz(qid) { const q = getActive().quizzes.find(x => x.id === qid); q.hidden = !q.hidden; syncToServer(); renderActiveChapter(); }
+    function toggleCardFlag(qid, field) { const q = getActive().quizzes.find(x => x.id === qid); q[field] = !q[field]; syncToServer(); renderActiveChapter(); }
     function toggleSelectQuiz(qid, checked) { if (checked) selectedQuizIds.add(qid); else selectedQuizIds.delete(qid); updateSelectedUI(); }
     function toggleSelectAllQuizzes(checked) {
       const ch = getActive(), showHidden = document.getElementById('chk-show-hidden').checked;
@@ -1666,21 +1529,22 @@ ${extractedContent}`;
       if (!selectedQuizIds.size) return alert('กรุณาติ๊กเลือกการ์ดก่อนครับ');
       getActive().quizzes.forEach(q => { if (selectedQuizIds.has(q.id)) q.hidden = hideFlag; });
       selectedQuizIds.clear(); document.getElementById('chk-select-all').checked = false;
-      syncToServer(activeId); renderActiveChapter();
+      syncToServer(); renderActiveChapter();
     }
     function bulkDeleteSelected() {
       if (!selectedQuizIds.size) return alert('กรุณาติ๊กเลือกการ์ดที่ต้องการลบก่อนครับ');
       if (!confirm(`ลบการ์ดที่เลือกจำนวน ${selectedQuizIds.size} ข้อใช่ไหม?`)) return;
       const ch = getActive(); ch.quizzes = ch.quizzes.filter(q => !selectedQuizIds.has(q.id));
       selectedQuizIds.clear(); document.getElementById('chk-select-all').checked = false;
-      syncToServer(ch.id); renderActiveChapter();
+      syncToServer(); renderActiveChapter();
     }
 
+    // Accepted Answers Management
     function removeAcceptedWord(qid, bidx, idx) {
       const q = getActive().quizzes.find(x => x.id === qid);
       if (!q || !q.accepted || !q.accepted[bidx]) return;
       q.accepted[bidx].splice(idx, 1);
-      syncToServer(activeId);
+      syncToServer();
       renderActiveChapter();
       if (!document.getElementById('learn-overlay').classList.contains('hidden')) renderLearnAcceptedBox(q);
     }
@@ -1694,7 +1558,7 @@ ${extractedContent}`;
       const n = normalize(val);
       if (!q.accepted[bidx].includes(n)) q.accepted[bidx].push(n);
       inp.value = '';
-      syncToServer(activeId);
+      syncToServer();
       renderActiveChapter();
     }
     function renderLearnAcceptedBox(q) {
@@ -1807,7 +1671,7 @@ ${extractedContent}`;
       });
       Object.entries(fb).forEach(([id, parts]) => { const el = document.getElementById(`card-fb-${id}`); if (el) { el.innerHTML = parts.join(' <span class="text-zinc-700">|</span> '); el.classList.remove('hidden'); } });
     }
-    function markAsCorrect(qid, bidx, ans) { const q = getActive().quizzes.find(x => x.id === qid); if (!q.accepted) q.accepted = {}; if (!q.accepted[bidx]) q.accepted[bidx] = []; const n = normalize(ans); if (!q.accepted[bidx].includes(n)) { q.accepted[bidx].push(n); syncToServer(activeId); } checkAllQuiz(); }
+    function markAsCorrect(qid, bidx, ans) { const q = getActive().quizzes.find(x => x.id === qid); if (!q.accepted) q.accepted = {}; if (!q.accepted[bidx]) q.accepted[bidx] = []; const n = normalize(ans); if (!q.accepted[bidx].includes(n)) { q.accepted[bidx].push(n); syncToServer(); } checkAllQuiz(); }
     function resetQuizInputs() { document.querySelectorAll('.quiz-input').forEach(i => { i.value = ''; i.className = "quiz-input mx-1 my-0.5 px-2.5 py-0.5 w-36 sm:w-44 bg-black border-b-2 border-zinc-600 focus:border-blue-400 outline-none text-white font-medium text-sm rounded-sm"; }); document.querySelectorAll('[id^="card-fb-"]').forEach(e => e.classList.add('hidden')); }
 
     // ==================== QUIZ IMAGE MODAL ====================
@@ -1849,7 +1713,7 @@ ${extractedContent}`;
         const tq = ch.quizzes.find(x => x.id === chk.value);
         if (tq) { tq.image = tempQuizImgSrc; tq.images = tempQuizImgSrc ? [tempQuizImgSrc] : []; tq.imagePos = pos; }
       });
-      syncToServer(ch.id); closeQuizImageModal(); renderActiveChapter();
+      syncToServer(); closeQuizImageModal(); renderActiveChapter();
       if (!document.getElementById('learn-overlay').classList.contains('hidden')) {
         if (learnIndex < learnQueue.length - 1) learnIndex++;
         renderLearnCard();
@@ -1913,7 +1777,7 @@ ${extractedContent}`;
         info.textContent = `มีรอบที่ค้างไว้: ข้อ ${s.index + 1} จาก ${s.queue.length}`;
       } else { btnR.classList.add('hidden'); btnS.classList.add('hidden'); info.textContent = 'ค่าเริ่มต้นภาษาอังกฤษ (EN) • สลับ EN/TH ได้ทันที • ลากรูปมาวางหรือครอปแล้วกด Ctrl+V ได้'; }
     }
-    function resetLearnProgress() { getActive().learnState = null; syncToServer(activeId); updateLearnResumeBanner(getActive()); }
+    function resetLearnProgress() { getActive().learnState = null; syncToServer(); updateLearnResumeBanner(getActive()); }
     function openLearnMode(mode, customQueue = null) {
       const ch = getActive();
       if (!(ch.quizzes || []).filter(q => !q.hidden).length) return alert('ยังไม่มีโจทย์ที่แสดงอยู่ในบทนี้ครับ');
@@ -1927,7 +1791,7 @@ ${extractedContent}`;
     function saveAndExitLearnMode() {
       const ch = getActive();
       ch.learnState = (learnIndex < learnQueue.length) ? { queue: learnQueue, index: learnIndex, results: learnResults, addedAccepted: learnAddedAccepted } : null;
-      syncToServer(ch.id); document.getElementById('learn-overlay').classList.add('hidden'); renderActiveChapter();
+      syncToServer(); document.getElementById('learn-overlay').classList.add('hidden'); renderActiveChapter();
     }
     function updateLearnProgressBars() {
       const vals = Object.values(learnResults), c = vals.filter(v => v === 'correct').length, w = vals.filter(v => v === 'wrong').length, tot = learnQueue.length || 1;
@@ -1973,14 +1837,14 @@ ${extractedContent}`;
       const item = learnQueue[learnIndex]; if (!item) return;
       if (!confirm('ยืนยันลบการ์ดคำถามนี้ถาวรใช่ไหม?')) return;
       const ch = getActive(); ch.quizzes = ch.quizzes.filter(q => q.id !== item.qid);
-      learnQueue.splice(learnIndex, 1); syncToServer(ch.id);
+      learnQueue.splice(learnIndex, 1); syncToServer();
       if (learnIndex >= learnQueue.length && learnIndex > 0) learnIndex--;
       renderLearnCard();
     }
-    function toggleLearnStar() { const it = learnQueue[learnIndex]; if (!it) return; const q = getActive().quizzes.find(x => x.id === it.qid); q.starred = !q.starred; syncToServer(activeId); const sb = document.getElementById('learn-star-btn'); sb.innerHTML = `<span>${q.starred ? '★' : '☆'} ดาว</span><span class="text-slate-400 font-bold">[W]</span>`; sb.className = q.starred ? "px-2.5 py-1.5 rounded-lg bg-yellow-600 text-white text-[11px] font-medium flex items-center gap-1 transition" : "px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[11px] font-medium flex items-center gap-1 transition"; }
-    function toggleLearnWarn() { const it = learnQueue[learnIndex]; if (!it) return; const q = getActive().quizzes.find(x => x.id === it.qid); q.frequentWrong = !q.frequentWrong; syncToServer(activeId); const wb = document.getElementById('learn-warn-btn'); wb.className = q.frequentWrong ? "px-2.5 py-1.5 rounded-lg bg-red-600 text-white text-[11px] font-medium flex items-center gap-1 transition" : "px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[11px] font-medium flex items-center gap-1 transition"; }
+    function toggleLearnStar() { const it = learnQueue[learnIndex]; if (!it) return; const q = getActive().quizzes.find(x => x.id === it.qid); q.starred = !q.starred; syncToServer(); const sb = document.getElementById('learn-star-btn'); sb.innerHTML = `<span>${q.starred ? '★' : '☆'} ดาว</span><span class="text-slate-400 font-bold">[W]</span>`; sb.className = q.starred ? "px-2.5 py-1.5 rounded-lg bg-yellow-600 text-white text-[11px] font-medium flex items-center gap-1 transition" : "px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[11px] font-medium flex items-center gap-1 transition"; }
+    function toggleLearnWarn() { const it = learnQueue[learnIndex]; if (!it) return; const q = getActive().quizzes.find(x => x.id === it.qid); q.frequentWrong = !q.frequentWrong; syncToServer(); const wb = document.getElementById('learn-warn-btn'); wb.className = q.frequentWrong ? "px-2.5 py-1.5 rounded-lg bg-red-600 text-white text-[11px] font-medium flex items-center gap-1 transition" : "px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 text-[11px] font-medium flex items-center gap-1 transition"; }
     function toggleLearnMemoBox() { const box = document.getElementById('learn-memo-box'), s = box.classList.contains('hidden'); box.classList.toggle('hidden', !s); if (s && learnQueue[learnIndex]) { const q = getActive().quizzes.find(x => x.id === learnQueue[learnIndex].qid); document.getElementById('learn-memo-input').value = q?.memo || ''; document.getElementById('learn-memo-input').focus(); } }
-    function saveLearnMemo() { const q = getActive().quizzes.find(x => x.id === learnQueue[learnIndex].qid); q.memo = document.getElementById('learn-memo-input').value.trim(); syncToServer(activeId); document.getElementById('learn-memo-box').classList.add('hidden'); if (learnShowingResult && q.memo) { document.getElementById('learn-shown-memo-text').textContent = q.memo; document.getElementById('learn-shown-memo').classList.remove('hidden'); } else if (!q.memo) { document.getElementById('learn-shown-memo').classList.add('hidden'); } }
+    function saveLearnMemo() { const q = getActive().quizzes.find(x => x.id === learnQueue[learnIndex].qid); q.memo = document.getElementById('learn-memo-input').value.trim(); syncToServer(); document.getElementById('learn-memo-box').classList.add('hidden'); if (learnShowingResult && q.memo) { document.getElementById('learn-shown-memo-text').textContent = q.memo; document.getElementById('learn-shown-memo').classList.remove('hidden'); } else if (!q.memo) { document.getElementById('learn-shown-memo').classList.add('hidden'); } }
     function toggleLearnEditBox() {
       const box = document.getElementById('learn-edit-box'), s = box.classList.contains('hidden'); box.classList.toggle('hidden', !s);
       if (s && learnQueue[learnIndex]) {
@@ -1995,7 +1859,7 @@ ${extractedContent}`;
       const tEn = document.getElementById('learn-edit-input-en').value.trim(), tTh = document.getElementById('learn-edit-input-th').value.trim();
       if (!tEn && !tTh) return alert('กรุณากรอกอย่างน้อย 1 ภาษา');
       q.textEn = tEn; q.text = tTh || tEn;
-      syncToServer(activeId); document.getElementById('learn-edit-box').classList.add('hidden'); renderLearnCard();
+      syncToServer(); document.getElementById('learn-edit-box').classList.add('hidden'); renderLearnCard();
     }
 
     document.addEventListener('keydown', (e) => {
@@ -2058,7 +1922,7 @@ ${extractedContent}`;
       const item = learnQueue[learnIndex], q = getActive().quizzes.find(x => x.id === item.qid);
       const curAnswer = getPromptAndAnswer(q, item.bidx, learnLang).answer;
       if (!q.accepted) q.accepted = {}; if (!q.accepted[item.bidx]) q.accepted[item.bidx] = [];
-      const n = normalize(userAns); if (!q.accepted[item.bidx].includes(n)) { q.accepted[item.bidx].push(n); syncToServer(activeId); }
+      const n = normalize(userAns); if (!q.accepted[item.bidx].includes(n)) { q.accepted[item.bidx].push(n); syncToServer(); }
       learnResults[learnIndex] = 'correct'; learnAddedAccepted.push(`"${userAns}" (เฉลยหลัก: ${curAnswer})`);
       document.getElementById('learn-answer-input').style.borderColor = '#10b981';
       const fb = document.getElementById('learn-feedback');
@@ -2097,7 +1961,7 @@ ${extractedContent}`;
       if (!entry) { entry = { date: today, total: 0, correct: 0 }; ch.studyHistory.push(entry); }
       entry.total++;
       if (isCorrect) entry.correct++;
-      syncToServer(ch.id);
+      syncToServer();
     }
 
     function startDueSrsReview() {
