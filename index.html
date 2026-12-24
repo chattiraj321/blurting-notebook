@@ -159,6 +159,7 @@
           placeholder="ชื่อบทเรียน...">
         <div class="flex items-center gap-2 shrink-0">
           <div class="flex bg-zinc-900 border border-zinc-800 p-0.5 rounded-lg text-sm">
+            <button id="tab-btn-dash" onclick="switchMode('dash')" class="px-3 py-1 rounded-md text-zinc-400 hover:text-white transition">📊 Dashboard</button>
             <button id="tab-btn-note" onclick="switchMode('note')" class="px-3 py-1 rounded-md bg-zinc-700 text-white font-semibold transition">📝 สมุดจด</button>
             <button id="tab-btn-pdf" onclick="switchMode('pdf')" class="px-3 py-1 rounded-md text-zinc-400 hover:text-white transition">📄 PDF</button>
             <button id="tab-btn-quiz" onclick="switchMode('quiz')" class="px-3 py-1 rounded-md text-zinc-400 hover:text-white transition">✍️ ฝึกทบทวน (<span id="quiz-count">0</span>)</button>
@@ -172,8 +173,8 @@
       <div id="sticky-note-toolbar" class="bg-zinc-950/95 backdrop-blur border-b border-zinc-800 px-4 sm:px-8 py-2 shrink-0 z-20">
         <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-1.5 flex-wrap text-xs">
-            <button onclick="undoAction()" class="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700">↩</button>
-            <button onclick="redoAction()" class="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700">↪</button>
+            <button onclick="undoAction()" class="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700" title="ย้อนกลับ (Ctrl+Z)">↩</button>
+            <button onclick="redoAction()" class="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700" title="ทำซ้ำ (Ctrl+Y)">↪</button>
             <span class="text-zinc-700 mx-0.5">|</span>
             <div class="flex items-center bg-zinc-900 border border-zinc-700 rounded overflow-hidden">
               <button onclick="changeZoom(-10)" class="px-2 py-1 hover:bg-zinc-700 text-zinc-200">−</button>
@@ -235,6 +236,64 @@
       <!-- Content Area -->
       <div class="flex-1 overflow-y-auto p-4 sm:p-8" id="scroll-container">
         <div class="max-w-5xl mx-auto">
+
+          <!-- MODE 0: DASHBOARD & SPACED REPETITION -->
+          <div id="mode-dash" class="hidden space-y-5 max-w-5xl mx-auto">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-4">
+                <div class="text-xs text-zinc-400">การ์ดทั้งหมด</div>
+                <div id="dash-total-cards" class="text-2xl font-bold text-white mt-1">0</div>
+              </div>
+              <div class="bg-zinc-950 border border-amber-800/60 rounded-xl p-4">
+                <div class="text-xs text-amber-300">ต้องทบทวนวันนี้ (SRS)</div>
+                <div id="dash-due-cards" class="text-2xl font-bold text-amber-400 mt-1">0</div>
+              </div>
+              <div class="bg-zinc-950 border border-emerald-800/60 rounded-xl p-4">
+                <div class="text-xs text-emerald-300">ความแม่นยำเฉลี่ย</div>
+                <div id="dash-accuracy" class="text-2xl font-bold text-emerald-400 mt-1">0%</div>
+              </div>
+              <div class="bg-zinc-950 border border-blue-800/60 rounded-xl p-4">
+                <div class="text-xs text-blue-300">จำนวนครั้งที่ทบทวน</div>
+                <div id="dash-total-reviews" class="text-2xl font-bold text-blue-400 mt-1">0</div>
+              </div>
+            </div>
+
+            <!-- กราฟพัฒนาการย้อนหลัง 7 วัน + ตารางทบทวน SRS -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-4 space-y-3">
+                <h3 class="text-sm font-bold text-white">📈 พัฒนาการการตอบ (7 วันล่าสุด)</h3>
+                <div id="dash-chart-7d" class="flex items-end justify-between gap-2 h-36 pt-4 px-1"></div>
+                <div class="flex justify-center gap-4 text-[11px] text-zinc-400">
+                  <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500 inline-block"></span> ตอบถูก</span>
+                  <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-red-500 inline-block"></span> ตอบผิด/ข้าม</span>
+                </div>
+              </div>
+
+              <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-4 space-y-3">
+                <h3 class="text-sm font-bold text-white">🗓️ ตาราง Spaced Repetition (7 วันข้างหน้า)</h3>
+                <div id="dash-srs-schedule" class="space-y-2 text-xs"></div>
+              </div>
+            </div>
+
+            <!-- ตารางพัฒนาการรายบทเรียน -->
+            <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-4 space-y-3">
+              <h3 class="text-sm font-bold text-white">📚 พัฒนาการแยกตามบทเรียน</h3>
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs text-left">
+                  <thead class="text-zinc-400 border-b border-zinc-800">
+                    <tr>
+                      <th class="py-2 pr-3">บทเรียน</th>
+                      <th class="py-2 px-2 text-center">การ์ด</th>
+                      <th class="py-2 px-2 text-center">ถึงกำหนดวันนี้</th>
+                      <th class="py-2 px-2 text-center">ความแม่นยำ</th>
+                      <th class="py-2 pl-2 text-right">จัดการ</th>
+                    </tr>
+                  </thead>
+                  <tbody id="dash-chapter-table" class="divide-y divide-zinc-800/70"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
 
           <!-- MODE 1: NOTE -->
           <div id="mode-note" class="space-y-3 max-w-4xl mx-auto">
@@ -538,7 +597,6 @@
     const SUPABASE_BUCKET = 'slide-images';
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    // Upload image to Supabase Storage and return short public URL
     async function uploadImageToSupabase(fileOrBlob) {
       const statusEl = document.getElementById('save-status');
       const prevText = statusEl.textContent;
@@ -547,18 +605,12 @@
         const compressedDataUrl = await compressImageBlob(fileOrBlob, 1200, 0.8);
         const res = await fetch(compressedDataUrl);
         const blob = await res.blob();
-
         const fileName = `img_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`;
         const { error } = await supabaseClient.storage
           .from(SUPABASE_BUCKET)
           .upload(fileName, blob, { contentType: 'image/jpeg', upsert: false });
-
         if (error) throw error;
-
-        const { data } = supabaseClient.storage
-          .from(SUPABASE_BUCKET)
-          .getPublicUrl(fileName);
-
+        const { data } = supabaseClient.storage.from(SUPABASE_BUCKET).getPublicUrl(fileName);
         statusEl.textContent = 'อัปโหลดรูปสำเร็จ ✓';
         return data.publicUrl;
       } catch (err) {
@@ -613,6 +665,7 @@
     firebase.initializeApp(firebaseConfig);
     const db = firebase.firestore();
     const docRef = db.collection('notebooks').doc('my_blurting_data');
+    const chaptersColRef = docRef.collection('chapters');
 
     let chapters = [];
     let folders = [];
@@ -635,7 +688,6 @@
     // PDF Viewer State
     let pdfDoc = null, pdfPageNum = 1, pdfScale = 1.2;
 
-    // Helper: ดึงรายการรูปภาพของการ์ด (รองรับทั้งแบบเก่า q.image และแบบใหม่ q.images สูงสุด 2 รูป)
     function getQuizImages(q) {
       if (!q) return [];
       if (Array.isArray(q.images) && q.images.length) return q.images.filter(Boolean).slice(0, 2);
@@ -643,7 +695,6 @@
       return [];
     }
 
-    // Helper: แสดงรูป 1 รูป (กึ่งกลาง) หรือ 2 รูป (แบ่ง 2 คอลัมน์เท่าๆ กัน) และคลิกดูเต็มจอได้
     function renderLearnImages(containerId, q) {
       const box = document.getElementById(containerId);
       if (!box) return;
@@ -702,88 +753,99 @@
       }
       renderSidebar();
       renderActiveChapter();
-      if (savedMode && ['note', 'pdf', 'quiz'].includes(savedMode)) {
+      if (savedMode && ['dash', 'note', 'pdf', 'quiz'].includes(savedMode)) {
         switchMode(savedMode);
       }
     }
 
+    // ==================== 6. โหลด/บันทึก Cloud เกิน 1024 KB (รองรับทั้งข้อมูลใหม่และเก่า) ====================
     async function loadData() {
       const statusEl = document.getElementById('save-status');
       try {
         statusEl.textContent = 'กำลังโหลดจาก Cloud...';
-        const snap = await docRef.get();
-        if (snap.exists) {
-          const cloudData = snap.data();
-          const localStr = localStorage.getItem('blurting_notebook_data');
-          if (localStorage.getItem('blurting_unsynced') === '1' && localStr) {
-            applyData(JSON.parse(localStr));
-            statusEl.textContent = '⚠️ โหลดข้อมูลล่าสุดจากเครื่อง (รอซิงค์ขึ้น Cloud)';
-            statusEl.className = 'text-xs text-amber-400 font-semibold hidden sm:inline';
-          } else {
-            const jsonStr = JSON.stringify(cloudData);
-            try { localStorage.setItem('blurting_notebook_data', jsonStr); } catch (_) {}
-            applyData(cloudData);
-            const kb = Math.round(new Blob([jsonStr]).size / 1024);
-            statusEl.textContent = `ซิงค์ Cloud แล้ว ✓ (${kb}/1024 KB)`;
+        const metaSnap = await docRef.get();
+        const chSnaps = await chaptersColRef.get();
+
+        // กรณีข้อมูลอยู่ใน Sub-collection 'chapters' (โหมดไม่จำกัด 1MB)
+        if (!chSnaps.empty) {
+          const loadedChapters = [];
+          chSnaps.forEach(d => loadedChapters.push(d.data()));
+          const meta = metaSnap.exists ? metaSnap.data() : {};
+          const order = meta.chapterOrder || loadedChapters.map(c => c.id);
+          loadedChapters.sort((a, b) => {
+            const ia = order.indexOf(a.id), ib = order.indexOf(b.id);
+            return (ia === -1 ? 9999 : ia) - (ib === -1 ? 9999 : ib);
+          });
+          applyData({
+            folders: meta.folders || [{ id: 'f_default', name: 'ทั่วไป (General)', collapsed: false }],
+            chapters: loadedChapters
+          });
+          statusEl.textContent = `ซิงค์ Cloud แล้ว ✓ (${loadedChapters.length} บท • โหมดไม่จำกัด 1MB)`;
+          statusEl.className = 'text-xs text-emerald-400 hidden sm:inline';
+          return;
+        }
+
+        // กรณีข้อมูลเก่ายังอยู่ในฟิลด์ 'chapters' ใน Document เดิม -> โหลดและ Auto-Migrate
+        if (metaSnap.exists) {
+          const oldData = metaSnap.data();
+          if (oldData.chapters && oldData.chapters.length > 0) {
+            applyData(oldData);
+            await syncToServer(true);
+            statusEl.textContent = `อัปเกรด Cloud เป็นโหมดไม่จำกัด 1MB แล้ว ✓ (${oldData.chapters.length} บท)`;
             statusEl.className = 'text-xs text-emerald-400 hidden sm:inline';
+            return;
           }
+        }
+
+        const saved = localStorage.getItem('blurting_notebook_data');
+        if (saved) {
+          applyData(JSON.parse(saved));
+          statusEl.textContent = 'โหลดจากเครื่องแล้ว ⚠️';
+          statusEl.className = 'text-xs text-amber-400 hidden sm:inline';
         } else {
-          const saved = localStorage.getItem('blurting_notebook_data');
-          const initialData = saved ? JSON.parse(saved) : {
+          applyData({
             folders: [{ id: 'f_default', name: 'ทั่วไป (General)', collapsed: false }],
             chapters: [{ id: 'ch_welcome', folderId: 'f_default', title: 'บทเรียนแรก', content: '# ยินดีต้อนรับสู่สมุดจด Blurting\nกดปุ่ม **แก้ไข** เพื่อเริ่มจดได้ทันที', renderedHtml: '', drawingData: '', pdfAnnotations: {}, quizzes: [] }]
-          };
-          applyData(initialData);
-          await docRef.set(initialData);
-          statusEl.textContent = 'ซิงค์ Cloud แล้ว ✓';
-          statusEl.className = 'text-xs text-emerald-400 hidden sm:inline';
+          });
+          statusEl.textContent = 'พร้อมใช้งาน ✓';
         }
       } catch (err) {
         console.error('Firestore load error:', err);
         const saved = localStorage.getItem('blurting_notebook_data');
-        const fallbackData = saved ? JSON.parse(saved) : {
-          folders: [{ id: 'f_default', name: 'ทั่วไป (General)', collapsed: false }],
-          chapters: [{ id: 'ch_welcome', folderId: 'f_default', title: 'บทเรียนแรก', content: '# ยินดีต้อนรับสู่สมุดจด Blurting\nกดปุ่ม **แก้ไข** เพื่อเริ่มจดได้ทันที', renderedHtml: '', drawingData: '', pdfAnnotations: {}, quizzes: [] }]
-        };
-        applyData(fallbackData);
+        if (saved) applyData(JSON.parse(saved));
         statusEl.textContent = 'ออฟไลน์ (บันทึกในเครื่อง) ⚠️';
         statusEl.className = 'text-xs text-amber-400 font-semibold hidden sm:inline';
       }
     }
 
-    async function syncToServer() {
-      const payload = { folders, chapters };
+    async function syncToServer(saveAllChapters = false) {
       const statusEl = document.getElementById('save-status');
-      const jsonStr = JSON.stringify(payload);
-      const sizeBytes = new Blob([jsonStr]).size;
-      const sizeKB = Math.round(sizeBytes / 1024);
-
       updateChapterImageCount();
+      try {
+        localStorage.setItem('blurting_notebook_data', JSON.stringify({ folders, chapters }));
+      } catch (_) {}
 
       statusEl.textContent = 'กำลังบันทึก...';
-      localStorage.setItem('blurting_unsynced', '1');
       try {
-        localStorage.setItem('blurting_notebook_data', jsonStr);
-      } catch (storageErr) {
-        console.warn('localStorage เต็ม:', storageErr);
-      }
+        await docRef.set({
+          folders,
+          chapterOrder: chapters.map(c => c.id),
+          migratedV2: true,
+          updatedAt: Date.now()
+        }, { merge: true });
 
-      if (sizeBytes > 950000) {
-        statusEl.textContent = `⚠️ ข้อมูลใหญ่เกิน 1MB (${sizeKB} KB) — กด "สำรอง JSON" ทันที!`;
-        statusEl.className = 'text-xs text-red-400 font-bold hidden sm:inline';
-        return;
-      }
+        const targets = saveAllChapters ? chapters : [getActive()].filter(Boolean);
+        await Promise.all(targets.map(ch => chaptersColRef.doc(ch.id).set(ch)));
 
-      try {
-        await docRef.set(payload);
-        localStorage.removeItem('blurting_unsynced');
-        statusEl.textContent = `บันทึก Cloud แล้ว ✓ (${sizeKB}/1024 KB)`;
-        statusEl.className = sizeBytes > 750000
+        const activeBytes = getActive() ? new Blob([JSON.stringify(getActive())]).size : 0;
+        const activeKB = Math.round(activeBytes / 1024);
+        statusEl.textContent = `บันทึก Cloud แล้ว ✓ (บทนี้ ${activeKB}/1024 KB)`;
+        statusEl.className = activeBytes > 800000
           ? 'text-xs text-amber-400 font-semibold hidden sm:inline'
           : 'text-xs text-emerald-400 hidden sm:inline';
       } catch (err) {
         console.error('Firestore save error:', err);
-        statusEl.textContent = `บันทึกในเครื่องแล้ว (Cloud ขัดข้อง) ⚠️ [${sizeKB} KB]`;
+        statusEl.textContent = 'บันทึกในเครื่องแล้ว (Cloud ขัดข้อง) ⚠️';
         statusEl.className = 'text-xs text-amber-400 font-semibold hidden sm:inline';
       }
     }
@@ -814,11 +876,13 @@
     function toggleFolder(fid) {
       const f = folders.find(x => x.id === fid); if (f) { f.collapsed = !f.collapsed; renderSidebar(); }
     }
-    function deleteFolder(fid) {
+    async function deleteFolder(fid) {
       if (folders.length <= 1) return alert('ต้องเหลืออย่างน้อย 1 รายวิชาครับ');
       if (!confirm('ลบรายวิชานี้และบทเรียนข้างในทั้งหมดใช่ไหม?')) return;
+      const toDelete = chapters.filter(c => c.folderId === fid);
       folders = folders.filter(f => f.id !== fid);
       chapters = chapters.filter(c => c.folderId !== fid);
+      for (const c of toDelete) { try { await chaptersColRef.doc(c.id).delete(); } catch (_) {} }
       activeId = chapters[0]?.id || null;
       syncToServer(); renderSidebar(); renderActiveChapter();
     }
@@ -874,22 +938,131 @@
       renderQuizzes(ch);
       setTimeout(() => resizeAndLoadCanvas(ch.drawingData || ''), 50);
       if (currentMode === 'pdf') loadChapterPdf(ch.id);
+      if (currentMode === 'dash') renderDashboard();
     }
     function renameChapter(t) { const ch = getActive(); if (!ch) return; ch.title = t; syncToServer(); renderSidebar(); }
-    function deleteCurrentChapter() { if (chapters.length <= 1) return alert('ต้องเหลืออย่างน้อย 1 บทครับ'); if (!confirm('ต้องการลบบทนี้ใช่ไหม?')) return; chapters = chapters.filter(c => c.id !== activeId); activeId = chapters[0].id; localStorage.setItem('blurting_last_chapter', activeId); syncToServer(); renderSidebar(); renderActiveChapter(); }
+    async function deleteCurrentChapter() {
+      if (chapters.length <= 1) return alert('ต้องเหลืออย่างน้อย 1 บทครับ');
+      if (!confirm('ต้องการลบบทนี้ใช่ไหม?')) return;
+      const delId = activeId;
+      chapters = chapters.filter(c => c.id !== delId);
+      try { await chaptersColRef.doc(delId).delete(); } catch (_) {}
+      activeId = chapters[0].id;
+      localStorage.setItem('blurting_last_chapter', activeId);
+      syncToServer(); renderSidebar(); renderActiveChapter();
+    }
     function switchMode(m) {
       localStorage.setItem('blurting_last_mode', m);
       currentMode = m;
+      document.getElementById('mode-dash').classList.toggle('hidden', m !== 'dash');
       document.getElementById('mode-note').classList.toggle('hidden', m !== 'note');
       document.getElementById('mode-pdf').classList.toggle('hidden', m !== 'pdf');
       document.getElementById('mode-quiz').classList.toggle('hidden', m !== 'quiz');
       document.getElementById('sticky-note-toolbar').classList.toggle('hidden', m !== 'note');
       document.getElementById('sticky-pdf-toolbar').classList.toggle('hidden', m !== 'pdf');
+      document.getElementById('tab-btn-dash').className = m === 'dash' ? "px-3 py-1 rounded-md bg-indigo-600 text-white font-semibold transition" : "px-3 py-1 rounded-md text-zinc-400 hover:text-white transition";
       document.getElementById('tab-btn-note').className = m === 'note' ? "px-3 py-1 rounded-md bg-zinc-700 text-white font-semibold transition" : "px-3 py-1 rounded-md text-zinc-400 hover:text-white transition";
       document.getElementById('tab-btn-pdf').className = m === 'pdf' ? "px-3 py-1 rounded-md bg-zinc-700 text-white font-semibold transition" : "px-3 py-1 rounded-md text-zinc-400 hover:text-white transition";
       document.getElementById('tab-btn-quiz').className = m === 'quiz' ? "px-3 py-1 rounded-md bg-zinc-700 text-white font-semibold transition" : "px-3 py-1 rounded-md text-zinc-400 hover:text-white transition";
+      if (m === 'dash') renderDashboard();
       if (m === 'note') setTimeout(() => resizeAndLoadCanvas(getActive()?.drawingData || ''), 50);
       if (m === 'pdf') loadChapterPdf(activeId);
+    }
+
+    // ==================== 2 & 3. Spaced Repetition + Dashboard ====================
+    function getTodayStr(offsetDays = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      return d.toISOString().slice(0, 10);
+    }
+    function recordQuizAttempt(q, isCorrect) {
+      if (!q) return;
+      const today = getTodayStr();
+      if (!q.history) q.history = [];
+      q.history.push({ date: today, ok: !!isCorrect });
+      if (q.history.length > 50) q.history.shift();
+
+      if (!q.srs) q.srs = { interval: 0, reps: 0, nextReview: today };
+      if (isCorrect) {
+        q.srs.reps = (q.srs.reps || 0) + 1;
+        q.srs.interval = q.srs.reps === 1 ? 1 : q.srs.reps === 2 ? 3 : Math.round((q.srs.interval || 3) * 2.2);
+      } else {
+        q.srs.reps = 0;
+        q.srs.interval = 1;
+      }
+      q.srs.nextReview = getTodayStr(q.srs.interval);
+    }
+    function isCardDueToday(q) {
+      if (q.hidden) return false;
+      if (!q.srs || !q.srs.nextReview) return true;
+      return q.srs.nextReview <= getTodayStr();
+    }
+    function renderDashboard() {
+      const today = getTodayStr();
+      let totalCards = 0, dueCards = 0, totalAns = 0, totalOk = 0;
+      const dayStats = {};
+      for (let i = 6; i >= 0; i--) dayStats[getTodayStr(-i)] = { ok: 0, bad: 0 };
+      const srsDays = {};
+      for (let i = 0; i < 7; i++) srsDays[getTodayStr(i)] = 0;
+
+      const chRows = chapters.map(ch => {
+        const qs = (ch.quizzes || []).filter(q => !q.hidden);
+        let chDue = 0, chOk = 0, chTot = 0;
+        qs.forEach(q => {
+          totalCards++;
+          if (isCardDueToday(q)) { dueCards++; chDue++; }
+          const nr = (q.srs && q.srs.nextReview) ? (q.srs.nextReview < today ? today : q.srs.nextReview) : today;
+          if (srsDays[nr] !== undefined) srsDays[nr]++;
+          (q.history || []).forEach(h => {
+            totalAns++; chTot++;
+            if (h.ok) { totalOk++; chOk++; }
+            if (dayStats[h.date]) { if (h.ok) dayStats[h.date].ok++; else dayStats[h.date].bad++; }
+          });
+        });
+        const acc = chTot ? Math.round((chOk / chTot) * 100) : 0;
+        return `<tr>
+          <td class="py-2.5 pr-3 font-medium text-zinc-200">${ch.title || 'ไม่มีชื่อบท'}</td>
+          <td class="py-2.5 px-2 text-center text-zinc-400">${qs.length}</td>
+          <td class="py-2.5 px-2 text-center ${chDue ? 'text-amber-400 font-bold' : 'text-emerald-400'}">${chDue}</td>
+          <td class="py-2.5 px-2 text-center text-zinc-200">${chTot ? acc + '%' : '-'}</td>
+          <td class="py-2.5 pl-2 text-right"><button onclick="startDueReview('${ch.id}')" class="px-2.5 py-1 bg-blue-600/80 hover:bg-blue-500 text-white rounded text-[11px]">ทบทวน</button></td>
+        </tr>`;
+      }).join('');
+
+      document.getElementById('dash-total-cards').textContent = totalCards;
+      document.getElementById('dash-due-cards').textContent = dueCards;
+      document.getElementById('dash-total-reviews').textContent = totalAns;
+      document.getElementById('dash-accuracy').textContent = (totalAns ? Math.round((totalOk / totalAns) * 100) : 0) + '%';
+      document.getElementById('dash-chapter-table').innerHTML = chRows;
+
+      const maxBar = Math.max(1, ...Object.values(dayStats).map(d => d.ok + d.bad));
+      document.getElementById('dash-chart-7d').innerHTML = Object.entries(dayStats).map(([dt, s]) => {
+        const hOk = Math.round((s.ok / maxBar) * 100);
+        const hBad = Math.round((s.bad / maxBar) * 100);
+        return `<div class="flex-1 flex flex-col items-center gap-1">
+          <div class="w-full h-28 flex flex-col justify-end gap-0.5">
+            <div class="w-full bg-red-500/85 rounded-t" style="height:${hBad}%"></div>
+            <div class="w-full bg-emerald-500/90 rounded-t" style="height:${hOk}%"></div>
+          </div>
+          <span class="text-[10px] text-zinc-500">${dt.slice(5)}</span>
+        </div>`;
+      }).join('');
+
+      const maxDue = Math.max(1, ...Object.values(srsDays));
+      document.getElementById('dash-srs-schedule').innerHTML = Object.entries(srsDays).map(([dt, cnt], idx) => `
+        <div class="flex items-center gap-2">
+          <span class="w-16 text-zinc-400 shrink-0">${idx === 0 ? 'วันนี้' : dt.slice(5)}</span>
+          <div class="flex-1 h-4 bg-zinc-900 rounded overflow-hidden">
+            <div class="h-full ${idx === 0 ? 'bg-amber-500' : 'bg-blue-500'}" style="width:${Math.round((cnt / maxDue) * 100)}%"></div>
+          </div>
+          <span class="w-10 text-right font-semibold text-zinc-200">${cnt} ข้อ</span>
+        </div>`).join('');
+    }
+    function startDueReview(chId) {
+      selectChapter(chId);
+      switchMode('quiz');
+      const dueList = (getActive().quizzes || []).filter(isCardDueToday);
+      openLearnMode('custom', buildQueueFromQuizzes(dueList.length ? dueList : getActive().quizzes));
     }
 
     // ---------- PDF Viewer & Overlay Black Note Boxes ----------
@@ -1055,12 +1228,51 @@
       window.addEventListener('resize', () => { const ch = getActive(); if (ch) resizeAndLoadCanvas(ch.drawingData || ''); });
     })();
 
-    // ---------- Note / Zoom / Highlight / YouTube Links ----------
+    // ==================== 4. Undo / Redo ที่ย้อนได้จริง ====================
     function changeZoom(d) { currentZoom = Math.max(70, Math.min(160, currentZoom + d)); document.getElementById('zoom-label').textContent = currentZoom + '%'; document.getElementById('note-view').style.fontSize = currentZoom + '%'; setTimeout(() => resizeAndLoadCanvas(getActive()?.drawingData || ''), 50); }
     function resetZoom() { currentZoom = 100; document.getElementById('zoom-label').textContent = '100%'; document.getElementById('note-view').style.fontSize = '100%'; setTimeout(() => resizeAndLoadCanvas(getActive()?.drawingData || ''), 50); }
-    function pushHistory() { const v = document.getElementById('note-view'); undoStack.push(v.innerHTML); if (undoStack.length > 30) undoStack.shift(); redoStack = []; }
-    function undoAction() { if (isDirectEditing) { document.execCommand('undo'); return; } if (!undoStack.length) return; const v = document.getElementById('note-view'); redoStack.push(v.innerHTML); v.innerHTML = undoStack.pop(); bindImageWrappers(); getActive().renderedHtml = v.innerHTML; syncToServer(); }
-    function redoAction() { if (isDirectEditing) { document.execCommand('redo'); return; } if (!redoStack.length) return; const v = document.getElementById('note-view'); undoStack.push(v.innerHTML); v.innerHTML = redoStack.pop(); bindImageWrappers(); getActive().renderedHtml = v.innerHTML; syncToServer(); }
+    function pushHistory() {
+      const v = document.getElementById('note-view');
+      if (!v) return;
+      const html = v.innerHTML;
+      if (undoStack.length && undoStack[undoStack.length - 1] === html) return;
+      undoStack.push(html);
+      if (undoStack.length > 40) undoStack.shift();
+      redoStack = [];
+    }
+    function undoAction() {
+      const v = document.getElementById('note-view');
+      if (!undoStack.length) return;
+      redoStack.push(v.innerHTML);
+      v.innerHTML = undoStack.pop();
+      bindImageWrappers();
+      getActive().renderedHtml = v.innerHTML;
+      syncToServer();
+    }
+    function redoAction() {
+      const v = document.getElementById('note-view');
+      if (!redoStack.length) return;
+      undoStack.push(v.innerHTML);
+      v.innerHTML = redoStack.pop();
+      bindImageWrappers();
+      getActive().renderedHtml = v.innerHTML;
+      syncToServer();
+    }
+    let typingSnapTimer = null;
+    document.getElementById('note-view').addEventListener('input', () => {
+      clearTimeout(typingSnapTimer);
+      typingSnapTimer = setTimeout(pushHistory, 350);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (currentMode !== 'note' || (!e.ctrlKey && !e.metaKey)) return;
+      if (e.key.toLowerCase() === 'z' && !e.shiftKey && document.activeElement.id === 'note-view') {
+        e.preventDefault(); undoAction();
+      } else if ((e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey)) && document.activeElement.id === 'note-view') {
+        e.preventDefault(); redoAction();
+      }
+    });
+
+    // ---------- Note / Zoom / Highlight / YouTube Links ----------
     function formatLatex(t) { return t.replace(/\$([^$]+)\$/g, (_, e) => e.replace(/\\uparrow/g,'↑').replace(/\\downarrow/g,'↓').replace(/\\rightarrow|\\to/g,'→').replace(/\\leftarrow/g,'←').replace(/\\le|\\leq/g,'≤').replace(/\\ge|\\geq/g,'≥').replace(/\\text\{([^}]+)\}/g,'$1').replace(/\\mathrm\{([^}]+)\}/g,'$1').replace(/\^\{([^}]+)\}/g,'<sup>$1</sup>').replace(/\^([a-zA-Z0-9+\-]+)/g,'<sup>$1</sup>').replace(/_\{([^}]+)\}/g,'<sub>$1</sub>').replace(/_([a-zA-Z0-9+\-]+)/g,'<sub>$1</sub>').replace(/\\/g,'')); }
     function parseMarkdown(md) {
       if (!md) return '<p class="text-zinc-500">(ยังไม่มีเนื้อหา กด "✏️ แก้ไข" เพื่อเริ่มพิมพ์ หรือ "&lt;/&gt; Markdown")</p>';
@@ -1090,7 +1302,7 @@
       isDirectEditing = !isDirectEditing; v.contentEditable = isDirectEditing ? 'true' : 'false'; v.classList.toggle('editing-active', isDirectEditing);
       btn.textContent = isDirectEditing ? '✅ เสร็จสิ้น' : '✏️ แก้ไข';
       btn.className = isDirectEditing ? "px-3 py-1 text-xs sm:text-sm bg-emerald-700 hover:bg-emerald-600 text-white rounded-md font-medium transition" : "px-3 py-1 text-xs sm:text-sm bg-zinc-800 hover:bg-zinc-700 text-white rounded-md font-medium border border-zinc-700 transition";
-      if (isDirectEditing) v.focus(); else manualSave();
+      if (isDirectEditing) { pushHistory(); v.focus(); } else manualSave();
     }
     function toggleRawMarkdown() { if (drawTool) setDrawTool(null); const v = document.getElementById('note-view'), ed = document.getElementById('note-editor'), s = ed.classList.contains('hidden'); ed.classList.toggle('hidden', !s); v.classList.toggle('hidden', s); document.getElementById('draw-canvas').classList.toggle('hidden', s); if (s) { isDirectEditing = false; v.contentEditable = 'false'; v.classList.remove('editing-active'); document.getElementById('btn-edit-note').textContent = '✏️ แก้ไข'; ed.focus(); } }
     function manualSave() { const ch = getActive(); if (!ch) return; const v = document.getElementById('note-view'), ed = document.getElementById('note-editor'); if (!ed.classList.contains('hidden')) { const imgs = Array.from(v.querySelectorAll('.img-wrapper')).map(e => e.outerHTML); ch.content = ed.value; ch.renderedHtml = parseMarkdown(ch.content) + imgs.join(''); ed.classList.add('hidden'); v.classList.remove('hidden'); document.getElementById('draw-canvas').classList.remove('hidden'); renderActiveChapter(); } else { ch.renderedHtml = v.innerHTML; } syncToServer(); }
@@ -1121,7 +1333,6 @@
     });
     document.getElementById('note-view').addEventListener('mousedown', e => { const b = e.target.closest('p,li,h1,h2,h3,h4,hr,.img-wrapper'); if (b) targetNodeForImage = b; });
 
-    // คลิกที่ลิงก์ในสมุดจดให้เปิดแท็บใหม่ทันที
     document.getElementById('note-view').addEventListener('click', (e) => {
       const a = e.target.closest('a');
       if (a && a.href) {
@@ -1130,7 +1341,17 @@
       }
     });
 
-    // คลิกที่ไฮไลท์ 1 ครั้งเพื่อเปิดปุ่ม "ล้าง" ทันที (ไม่ต้องคลุมดำ)
+    // ==================== 5. วางตำแหน่งเมนูไฮไลท์ไม่ทับบรรทัดที่แก้ไข ====================
+    function positionContextMenu(rect) {
+      const m = document.getElementById('context-menu');
+      m.classList.remove('hidden');
+      const menuH = m.offsetHeight || 44;
+      const spaceAbove = rect.top;
+      const topPos = spaceAbove > (menuH + 24) ? (rect.top - menuH - 14) : (rect.bottom + 14);
+      m.style.left = Math.max(10, Math.min(rect.left, window.innerWidth - Math.min(m.offsetWidth || 380, window.innerWidth - 20))) + 'px';
+      m.style.top = Math.max(10, topPos) + 'px';
+    }
+
     document.getElementById('note-view').addEventListener('click', (e) => {
       const mark = e.target.closest('mark');
       if (!mark || drawTool) return;
@@ -1143,13 +1364,9 @@
       sel.addRange(range);
       document.getElementById('ctx-highlight-group').classList.remove('hidden');
       document.getElementById('ctx-image-group').classList.add('hidden');
-      const m = document.getElementById('context-menu');
-      m.style.left = Math.max(10, Math.min(rect.left, window.innerWidth - 380)) + 'px';
-      m.style.top = Math.max(10, rect.top - 52) + 'px';
-      m.classList.remove('hidden');
+      positionContextMenu(rect);
     });
 
-    // ดับเบิลคลิกที่ไฮไลท์เพื่อลบทิ้งทันทีในคลิกเดียว
     document.getElementById('note-view').addEventListener('dblclick', (e) => {
       const mark = e.target.closest('mark');
       if (mark && !drawTool) {
@@ -1158,7 +1375,6 @@
       }
     });
 
-    // Paste image support (uploads directly to Supabase Storage)
     document.addEventListener('paste', async e => {
       const items = (e.clipboardData || e.originalEvent.clipboardData)?.items;
       if (!items) return;
@@ -1193,6 +1409,7 @@
       if (!text || !/^https?:\/\/\S+$/i.test(text)) return;
 
       e.preventDefault();
+      pushHistory();
       const isYt = /youtube\.com|youtu\.be/i.test(text);
       const label = isYt ? `▶️ ${text}` : text;
       const html = `<a href="${text}" target="_blank" rel="noopener noreferrer" contenteditable="false" class="note-link">${label}</a>&nbsp;`;
@@ -1233,7 +1450,15 @@
       e.target.value = '';
     }
 
-    document.getElementById('note-view').addEventListener('contextmenu', e => { e.preventDefault(); const b = e.target.closest('p,li,h1,h2,h3,h4,hr,.img-wrapper'); if (b) targetNodeForImage = b; const hasSel = window.getSelection() && !window.getSelection().isCollapsed; document.getElementById('ctx-highlight-group').classList.toggle('hidden', !hasSel); document.getElementById('ctx-image-group').classList.toggle('hidden', hasSel); const m = document.getElementById('context-menu'); m.style.left = Math.min(e.clientX, window.innerWidth - 380) + 'px'; m.style.top = Math.min(e.clientY, window.innerHeight - 54) + 'px'; m.classList.remove('hidden'); });
+    document.getElementById('note-view').addEventListener('contextmenu', e => {
+      e.preventDefault();
+      const b = e.target.closest('p,li,h1,h2,h3,h4,hr,.img-wrapper');
+      if (b) targetNodeForImage = b;
+      const hasSel = window.getSelection() && !window.getSelection().isCollapsed;
+      document.getElementById('ctx-highlight-group').classList.toggle('hidden', !hasSel);
+      document.getElementById('ctx-image-group').classList.toggle('hidden', hasSel);
+      positionContextMenu({ top: e.clientY, bottom: e.clientY, left: e.clientX });
+    });
 
     let selTimer = null;
     document.addEventListener('selectionchange', () => {
@@ -1250,10 +1475,7 @@
         if (rect.width === 0 && rect.height === 0) return;
         document.getElementById('ctx-highlight-group').classList.remove('hidden');
         document.getElementById('ctx-image-group').classList.add('hidden');
-        const m = document.getElementById('context-menu');
-        m.style.left = Math.max(10, Math.min(rect.left, window.innerWidth - 380)) + 'px';
-        m.style.top = Math.max(10, rect.top - 52) + 'px';
-        m.classList.remove('hidden');
+        positionContextMenu(rect);
       }, 220);
     });
 
@@ -1445,10 +1667,7 @@ ${extractedContent}`;
       function parseCards(block) {
         if (!block) return [];
         return block.split(/\/\/\/|\/\*\//).map(s => s.trim()).filter(Boolean).map(cardText => {
-          // 1. ตัด ## หรือ # ที่ติดมาหน้าประโยคออก
           cardText = cardText.replace(/^#{1,6}\s*/gm, '').trim();
-
-          // 2. ดึง URL รูปภาพทั้งหมดใน { ... } (เก็บได้สูงสุด 2 รูปต่อการ์ด)
           let imageUrls = [];
           const braceRegex = /\{[^}]*?(https?:\/\/[^\s\)\}\]]+|data:image\/[^\s\)\}]+)[^}]*\}/gi;
           const matches = [...cardText.matchAll(braceRegex)];
@@ -1456,17 +1675,12 @@ ${extractedContent}`;
             imageUrls = [...new Set(matches.map(m => m[1].trim()))].slice(0, 2);
             cardText = cardText.replace(braceRegex, '').trim();
           }
-
-          // 3. ลบคำว่า [ภาพที่ ...] ที่อาจหลงเหลืออยู่นอกปีกกา
           cardText = cardText.replace(/\[ภาพที่\s*\d+[^\]]*\]/g, '').trim();
-
-          // 4. จำกัด [คำตอบ] ไม่เกิน 3 อันต่อข้อ
           let bracketCount = 0;
           cardText = cardText.replace(/\[([^\]]+)\]/g, (full, inner) => {
             bracketCount++;
             return bracketCount <= 3 ? full : inner;
           });
-
           return { text: cardText.replace(/\s{2,}/g, ' ').trim(), images: imageUrls };
         }).filter(c => c.text.includes('[') && c.text.includes(']'));
       }
@@ -1481,7 +1695,6 @@ ${extractedContent}`;
         thList = firstIsThai ? cardsA : cardsB;
         enList = firstIsThai ? cardsB : cardsA;
       } else {
-        // กรณี AI ไม่ได้ใส่ --- คั่น ให้แยกการ์ดไทย/อังกฤษอัตโนมัติ
         const allCards = parseCards(raw);
         thList = allCards.filter(c => isThaiCard(c.text));
         enList = allCards.filter(c => !isThaiCard(c.text));
@@ -1501,6 +1714,8 @@ ${extractedContent}`;
           text: thCard.text || enCard.text,
           textEn: enCard.text || '',
           accepted: {},
+          history: [],
+          srs: null,
           starred: false,
           frequentWrong: false,
           hidden: false,
@@ -1535,7 +1750,7 @@ ${extractedContent}`;
       for (let i = 0; i < maxLen; i++) {
         const en = cardsEn[i] || '', th = cardsTh[i] || '';
         if ((en.includes('[') && en.includes(']')) || (th.includes('[') && th.includes(']'))) {
-          ch.quizzes.push({ id: 'q_' + Date.now() + '_' + Math.random().toString(36).slice(2,6), text: th || en, textEn: en || '', accepted: {}, starred: false, frequentWrong: false, hidden: false, memo: '', image: '', images: [], imagePos: 'answer' });
+          ch.quizzes.push({ id: 'q_' + Date.now() + '_' + Math.random().toString(36).slice(2,6), text: th || en, textEn: en || '', accepted: {}, history: [], srs: null, starred: false, frequentWrong: false, hidden: false, memo: '', image: '', images: [], imagePos: 'answer' });
           added++;
         }
       }
@@ -1544,6 +1759,28 @@ ${extractedContent}`;
       document.getElementById('new-quiz-input-th').value = '';
       syncToServer(); renderActiveChapter();
     }
+
+    // ==================== 1. แก้ไขคำที่ระบบจำว่าถูก (accepted) ====================
+    function renderAcceptedTags(q) {
+      if (!q.accepted || !Object.keys(q.accepted).length) return '';
+      const chips = [];
+      Object.entries(q.accepted).forEach(([bidx, arr]) => {
+        (arr || []).forEach(word => {
+          const safe = word.replace(/'/g, "\\'");
+          chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-950 border border-emerald-700/70 text-emerald-200 text-[11px]">${word} <button onclick="removeAcceptedWord('${q.id}','${bidx}','${safe}')" class="text-red-400 hover:text-red-200 font-bold" title="ลบคำนี้">×</button></span>`);
+        });
+      });
+      return chips.length ? `<div class="mt-1.5 flex flex-wrap items-center gap-1"><span class="text-[11px] text-zinc-500">คำที่จำว่าถูก:</span>${chips.join('')}</div>` : '';
+    }
+    function removeAcceptedWord(qid, bidx, word) {
+      const q = getActive().quizzes.find(x => x.id === qid);
+      if (!q || !q.accepted || !q.accepted[bidx]) return;
+      q.accepted[bidx] = q.accepted[bidx].filter(w => w !== word);
+      if (!q.accepted[bidx].length) delete q.accepted[bidx];
+      syncToServer();
+      renderActiveChapter();
+    }
+
     function toggleQuizEdit(qid, s) { document.getElementById(`q-view-${qid}`).classList.toggle('hidden', s); document.getElementById(`q-edit-${qid}`).classList.toggle('hidden', !s); }
     function saveQuizEdit(qid) {
       const q = getActive().quizzes.find(x => x.id === qid);
@@ -1605,6 +1842,7 @@ ${extractedContent}`;
         const qImgs = getQuizImages(q);
         const badges = `${q.hidden ? '<span class="px-1.5 py-0.5 rounded bg-amber-900/60 text-amber-300 text-[11px] font-bold">🙈 ซ่อนอยู่</span>' : ''} ${q.textEn ? '<span class="px-1.5 py-0.5 rounded bg-blue-950 text-blue-300 text-[11px]">EN/TH</span>' : '<span class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 text-[11px]">TH only</span>'} ${q.starred ? '<span class="px-1.5 py-0.5 rounded bg-yellow-900/60 text-yellow-300 text-[11px] font-bold">★ หมายเหตุ</span>' : ''} ${q.frequentWrong ? '<span class="px-1.5 py-0.5 rounded bg-red-900/60 text-red-300 text-[11px] font-bold">! ผิดบ่อย</span>' : ''} ${qImgs.length ? `<span class="px-1.5 py-0.5 rounded bg-blue-900/60 text-blue-300 text-[11px]">🖼️ ${qImgs.length} รูป (${q.imagePos === 'answer' ? 'เฉลย' : 'คำถาม'})</span>` : ''}`;
         const memoHtml = q.memo ? `<div class="mt-1.5 px-3 py-2 rounded-lg bg-[#121130] border border-[#2e3856] text-xs text-slate-200"><span class="font-bold text-blue-300">📝 โน้ต/เทคนิคจำ:</span> ${q.memo}</div>` : '';
+        const accHtml = renderAcceptedTags(q);
         const imgHtml = qImgs.length
           ? `<div class="grid ${qImgs.length === 1 ? 'grid-cols-1 max-w-xs' : 'grid-cols-2 max-w-lg'} gap-2 mt-1.5">
               ${qImgs.map(src => `<img src="${src}" onclick="openLightbox(this.src)" class="w-full max-h-36 object-contain bg-black/50 rounded-lg border border-zinc-700 cursor-zoom-in hover:opacity-90 transition">`).join('')}
@@ -1624,6 +1862,7 @@ ${extractedContent}`;
                     <div class="flex flex-wrap gap-1.5 mt-1.5">${badges}</div>
                     ${imgHtml}
                     ${memoHtml}
+                    ${accHtml}
                   </div>
                 </div>
                 <div class="shrink-0 flex gap-1 flex-wrap justify-end">
@@ -1664,7 +1903,7 @@ ${extractedContent}`;
       });
       Object.entries(fb).forEach(([id, parts]) => { const el = document.getElementById(`card-fb-${id}`); if (el) { el.innerHTML = parts.join(' <span class="text-zinc-700">|</span> '); el.classList.remove('hidden'); } });
     }
-    function markAsCorrect(qid, bidx, ans) { const q = getActive().quizzes.find(x => x.id === qid); if (!q.accepted) q.accepted = {}; if (!q.accepted[bidx]) q.accepted[bidx] = []; const n = normalize(ans); if (!q.accepted[bidx].includes(n)) { q.accepted[bidx].push(n); syncToServer(); } checkAllQuiz(); }
+    function markAsCorrect(qid, bidx, ans) { const q = getActive().quizzes.find(x => x.id === qid); if (!q.accepted) q.accepted = {}; if (!q.accepted[bidx]) q.accepted[bidx] = []; const n = normalize(ans); if (!q.accepted[bidx].includes(n)) { q.accepted[bidx].push(n); syncToServer(); } checkAllQuiz(); renderQuizzes(getActive()); }
     function resetQuizInputs() { document.querySelectorAll('.quiz-input').forEach(i => { i.value = ''; i.className = "quiz-input mx-1 my-0.5 px-2.5 py-0.5 w-36 sm:w-44 bg-black border-b-2 border-zinc-600 focus:border-blue-400 outline-none text-white font-medium text-sm rounded-sm"; }); document.querySelectorAll('[id^="card-fb-"]').forEach(e => e.classList.add('hidden')); }
 
     // ==================== QUIZ IMAGE MODAL ====================
@@ -1911,11 +2150,14 @@ ${extractedContent}`;
         renderLearnImages('learn-answer-imgs', q);
       }
       if (isSkip) {
-        learnResults[learnIndex] = 'wrong'; inp.style.borderColor = '#ef4444';
+        learnResults[learnIndex] = 'wrong';
+        recordQuizAttempt(q, false);
+        inp.style.borderColor = '#ef4444';
         fb.className = "rounded-xl p-4 text-sm sm:text-base bg-red-950/60 border border-red-600 text-red-200";
         fb.innerHTML = `<div class="font-bold">ข้าม / ไม่รู้</div><div class="mt-0.5">เฉลย: <strong class="text-white">${curAnswer.replace(/\+/g, ' + ')}</strong></div>`;
       } else {
         const ok = checkMultiAnswer(actual, curAnswer, acc) || (altAnswer && checkMultiAnswer(actual, altAnswer, acc));
+        recordQuizAttempt(q, ok);
         if (ok) {
           learnResults[learnIndex] = 'correct'; inp.style.borderColor = '#10b981';
           fb.className = "rounded-xl p-4 text-sm sm:text-base bg-emerald-950/60 border border-emerald-600 text-emerald-200";
@@ -1928,13 +2170,16 @@ ${extractedContent}`;
             <button id="learn-mark-correct-btn" onclick="learnMarkCorrect('${sf}')" class="px-3 py-1 bg-zinc-800 hover:bg-emerald-800 text-emerald-300 border border-emerald-600 rounded-lg text-xs font-medium">✓ ฉันเขียนถูกแล้ว [T]</button>`;
         }
       }
+      syncToServer();
       updateLearnProgressBars();
     }
     function learnMarkCorrect(userAns) {
       const item = learnQueue[learnIndex], q = getActive().quizzes.find(x => x.id === item.qid);
       const curAnswer = getPromptAndAnswer(q, item.bidx, learnLang).answer;
       if (!q.accepted) q.accepted = {}; if (!q.accepted[item.bidx]) q.accepted[item.bidx] = [];
-      const n = normalize(userAns); if (!q.accepted[item.bidx].includes(n)) { q.accepted[item.bidx].push(n); syncToServer(); }
+      const n = normalize(userAns); if (!q.accepted[item.bidx].includes(n)) { q.accepted[item.bidx].push(n); }
+      recordQuizAttempt(q, true);
+      syncToServer();
       learnResults[learnIndex] = 'correct'; learnAddedAccepted.push(`"${userAns}" (เฉลยหลัก: ${curAnswer})`);
       document.getElementById('learn-answer-input').style.borderColor = '#10b981';
       const fb = document.getElementById('learn-feedback');
@@ -1945,7 +2190,7 @@ ${extractedContent}`;
     function nextLearnCard() { learnIndex++; renderLearnCard(); }
 
     function exportData() { const b = new Blob([JSON.stringify({ folders, chapters }, null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'my_blurting_notebook.json'; a.click(); }
-    function importData(e) { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = ev => { try { const p = JSON.parse(ev.target.result); if (Array.isArray(p)) { chapters = p; folders = [{ id: 'f_default', name: 'ทั่วไป (General)', collapsed: false }]; chapters.forEach(c => c.folderId = 'f_default'); } else { folders = p.folders || []; chapters = p.chapters || []; } activeId = chapters[0]?.id || null; syncToServer(); renderSidebar(); renderActiveChapter(); } catch { alert('ไฟล์ JSON ไม่ถูกต้อง'); } }; r.readAsText(f); }
+    function importData(e) { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = ev => { try { const p = JSON.parse(ev.target.result); if (Array.isArray(p)) { chapters = p; folders = [{ id: 'f_default', name: 'ทั่วไป (General)', collapsed: false }]; chapters.forEach(c => c.folderId = 'f_default'); } else { folders = p.folders || []; chapters = p.chapters || []; } activeId = chapters[0]?.id || null; syncToServer(true); renderSidebar(); renderActiveChapter(); } catch { alert('ไฟล์ JSON ไม่ถูกต้อง'); } }; r.readAsText(f); }
 
     loadData();
   </script>
